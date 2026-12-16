@@ -37,6 +37,13 @@ const openItem = (i: number) => {
   $('#pd-time')!.hidden = !x.at_time;
   $('#pd-title')!.innerHTML = bi(x.title_en, x.title_mr);
   $('#pd-body')!.innerHTML = x.body_en || x.body_mr ? bi(x.body_en, x.body_mr || x.body_en) : '';
+  // committee notes (templates in index.astro) for the programme this card is about
+  const notes = a?.[1] === 2 ? ['puja'] : a?.[1] === 6 ? ['dance'] : a?.[1] === 7 ? ['dance', 'felicitation'] : [];
+  $('#pd-notes')!.replaceChildren(...notes.map((k) => {
+    const box = document.createElement('section');
+    box.append(($(`#note-${k}`) as HTMLTemplateElement).content.cloneNode(true));
+    return box;
+  }));
   dlg.dataset.i = String(i);
   if (!dlg.open) dlg.showModal();
 };

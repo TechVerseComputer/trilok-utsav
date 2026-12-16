@@ -94,6 +94,24 @@ const kinds = [
     <h2 class="sec-title"><T en="The day's " mr="दिवसभराचे " /><span class="grad-text"><T en="programme" mr="कार्यक्रम" /></span></h2>
     <p class="muted hint"><T en="Tap a card to see the details." mr="तपशील पाहण्यासाठी कार्डवर टॅप करा." /></p>
     <ol class="pgrid" data-kind="schedule"><li class="muted"><T en="Loading…" mr="लोड होत आहे…" /></li></ol>
+    <template id="note-puja">
+        <h4><T en="Satyanarayan Puja — registration" mr="सत्यनारायण पूजेसाठी नावनोंदणी" /></h4>
+        <p><T en="Members who wish to sit for the Satyanarayan Puja are requested to register their names by 10 January 2027." mr="सत्यनारायण पूजेला बसण्यासाठी इच्छुक असलेल्या सभासदांनी आपली नावे १० जानेवारी २०२७ पर्यंत नोंदवावीत, ही नम्र विनंती." /></p>
+    </template>
+    <template id="note-dance">
+        <h4><T en="Dance & singing competition — registration" mr="डान्स व गायन स्पर्धा – नावनोंदणी" /></h4>
+        <p><T en="Everyone who wishes to take part in the dance and singing competitions should register their names by 10 January 2027." mr="सांस्कृतिक कार्यक्रमामध्ये डान्स व गायन स्पर्धेत सहभागी होऊ इच्छिणाऱ्या सर्वांनी आपली नावे १० जानेवारी २०२७ पर्यंत नोंदवावीत." /></p>
+        <ul>
+          <li><T en="Last date for solo and group dance registration: 10 January 2027." mr="सोलो डान्स आणि ग्रुप डान्ससाठी नोंदणीची अंतिम तारीख १० जानेवारी २०२७ असेल." /></li>
+          <li><T en="Solo and group dance entries received after 10 January will not be considered." mr="१० जानेवारीनंतर प्राप्त होणाऱ्या सोलो डान्स व ग्रुप डान्सच्या नोंदणीचा विचार केला जाणार नाही." /></li>
+          <li><T en="Attractive prizes for the best dance and best singing performances." mr="सर्वोत्कृष्ट डान्स परफॉर्मन्स आणि सर्वोत्कृष्ट गायन परफॉर्मन्ससाठी आकर्षक पारितोषिके देण्यात येतील." /></li>
+        </ul>
+    </template>
+    <template id="note-felicitation">
+        <h4><T en="Felicitation of students & achievers" mr="विद्यार्थी व विशेष यश संपादन केलेल्यांसाठी गौरव" /></h4>
+        <p><T en="Students who passed the 10th or 12th exams this year, and children who won a championship / title at State or International level, should give their names and achievement details by 10 January 2027." mr="यावर्षी १० वी व १२ वीच्या परीक्षेत उत्तीर्ण झालेल्या विद्यार्थ्यांनी तसेच राज्यस्तरीय (State Level) किंवा आंतरराष्ट्रीय स्तरावरील (International Level) स्पर्धांमध्ये चॅम्पियनशिप / विजेतेपद मिळवलेल्या मुलांनी आपली नावे व यशाचा तपशील १० जानेवारी २०२७ पर्यंत द्यावा." /></p>
+        <p><T en="We wish to honour the talented students and achievers of our society, so please note this and share the details in time." mr="आपल्या सोसायटीतील गुणवंत विद्यार्थ्यांचा व यशस्वी मुलांचा गौरव करण्याचा मानस आहे. त्यामुळे सर्वांनी याची नोंद घेऊन वेळेत माहिती द्यावी." /></p>
+    </template>
     <dialog class="pd" id="prog-dlg" aria-labelledby="pd-title">
       <form method="dialog"><button class="pd-x" aria-label="Close / बंद करा">✕</button></form>
       <img id="pd-img" alt="" width="384" height="466" />
@@ -101,6 +119,7 @@ const kinds = [
         <span class="pd-time" id="pd-time"></span>
         <h3 id="pd-title"></h3>
         <p id="pd-body"></p>
+        <div id="pd-notes"></div>
         <div class="pd-nav">
           <button type="button" class="btn btn-sm" id="pd-prev">← <T en="Previous" mr="मागील" /></button>
           <button type="button" class="btn btn-sm btn-primary" id="pd-next"><T en="Next" mr="पुढील" /> →</button>
@@ -123,26 +142,6 @@ const kinds = [
           </div>
         </a>
       ))}
-    </div>
-    <div class="grid notes">
-      <article class="card">
-        <h3><T en="Satyanarayan Puja — registration" mr="सत्यनारायण पूजेसाठी नावनोंदणी" /></h3>
-        <p><T en="Members who wish to sit for the Satyanarayan Puja are requested to register their names by 10 January 2027." mr="सत्यनारायण पूजेला बसण्यासाठी इच्छुक असलेल्या सभासदांनी आपली नावे १० जानेवारी २०२७ पर्यंत नोंदवावीत, ही नम्र विनंती." /></p>
-      </article>
-      <article class="card">
-        <h3><T en="Dance & singing competition — registration" mr="डान्स व गायन स्पर्धा – नावनोंदणी" /></h3>
-        <p><T en="Everyone who wishes to take part in the dance and singing competitions should register their names by 10 January 2027." mr="सांस्कृतिक कार्यक्रमामध्ये डान्स व गायन स्पर्धेत सहभागी होऊ इच्छिणाऱ्या सर्वांनी आपली नावे १० जानेवारी २०२७ पर्यंत नोंदवावीत." /></p>
-        <ul>
-          <li><T en="Last date for solo and group dance registration: 10 January 2027." mr="सोलो डान्स आणि ग्रुप डान्ससाठी नोंदणीची अंतिम तारीख १० जानेवारी २०२७ असेल." /></li>
-          <li><T en="Solo and group dance entries received after 10 January will not be considered." mr="१० जानेवारीनंतर प्राप्त होणाऱ्या सोलो डान्स व ग्रुप डान्सच्या नोंदणीचा विचार केला जाणार नाही." /></li>
-          <li><T en="Attractive prizes for the best dance and best singing performances." mr="सर्वोत्कृष्ट डान्स परफॉर्मन्स आणि सर्वोत्कृष्ट गायन परफॉर्मन्ससाठी आकर्षक पारितोषिके देण्यात येतील." /></li>
-        </ul>
-      </article>
-      <article class="card">
-        <h3><T en="Felicitation of students & achievers" mr="विद्यार्थी व विशेष यश संपादन केलेल्यांसाठी गौरव" /></h3>
-        <p><T en="Students who passed the 10th or 12th exams this year, and children who won a championship / title at State or International level, should give their names and achievement details by 10 January 2027." mr="यावर्षी १० वी व १२ वीच्या परीक्षेत उत्तीर्ण झालेल्या विद्यार्थ्यांनी तसेच राज्यस्तरीय (State Level) किंवा आंतरराष्ट्रीय स्तरावरील (International Level) स्पर्धांमध्ये चॅम्पियनशिप / विजेतेपद मिळवलेल्या मुलांनी आपली नावे व यशाचा तपशील १० जानेवारी २०२७ पर्यंत द्यावा." /></p>
-        <p><T en="We wish to honour the talented students and achievers of our society, so please note this and share the details in time." mr="आपल्या सोसायटीतील गुणवंत विद्यार्थ्यांचा व यशस्वी मुलांचा गौरव करण्याचा मानस आहे. त्यामुळे सर्वांनी याची नोंद घेऊन वेळेत माहिती द्यावी." /></p>
-      </article>
     </div>
   </section>
 
@@ -289,11 +288,6 @@ const kinds = [
   .letter p:last-child { margin-bottom: 0; }
   .closing { text-align: center; }
   .closing .sign { margin-top: 1.2rem; color: var(--brand-2); }
-  .notes { margin-top: 1.4rem; align-items: start; }
-  .notes h3 { font-size: 1.08rem; margin-bottom: .5rem; }
-  .notes p, .notes li { line-height: 1.7; }
-  .notes p { margin: 0 0 .6rem; }
-  .notes ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
   .howpay { margin: .2rem 0 1.2rem; padding-left: 1.1rem; display: grid; gap: .35rem; line-height: 1.6; }
 
   /* ── Programme cards (artwork from docs/art/programme-cards.webp) ── */
@@ -320,6 +314,11 @@ const kinds = [
   .pd-time { display: inline-block; padding: .25rem .9rem; border-radius: 999px; background: var(--grad); color: #fff; font-weight: 800; }
   .pd h3 { font-size: clamp(1.4rem, 4vw, 2rem); margin: .6rem 0 .4rem; }
   .pd p { color: var(--muted); font-size: 1.05rem; }
+  .pd[open] { overflow-y: auto; }
+  #pd-notes :global(section) { margin-top: .8rem; padding: .9rem 1rem; border-radius: 16px; background: #fff; border: 1px solid #f1dcc8; }
+  #pd-notes :global(h4) { margin: 0 0 .35rem; font-size: 1rem; color: var(--brand-2); }
+  #pd-notes :global(p), #pd-notes :global(li) { margin: 0 0 .4rem; font-size: .95rem; line-height: 1.65; color: var(--text); }
+  #pd-notes :global(ul) { margin: 0; padding-left: 1.1rem; }
   .pd-nav { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; }
   .grid :global(.card p) { margin: .2rem 0 0; color: var(--muted); }
 
