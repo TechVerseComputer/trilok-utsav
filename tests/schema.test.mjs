@@ -60,5 +60,21 @@ await db.exec(readFileSync(new URL('../docs/migrations/002-ledger.sql', import.m
 await db.exec(readFileSync(new URL('../docs/migrations/001-admin-emails.sql', import.meta.url), 'utf8'));
 ok((await one(`select count(*)::int n from ledger`)).n === 1, 'ledger keeps its rows after re-running migrations');
 
+// delete a member: admins only; never self, another admin, or someone whose donation is verified
+const U5 = '00000000-0000-0000-0000-000000000005', U6 = '00000000-0000-0000-0000-000000000006';
+await db.exec(`insert into auth.users(id,email) values ('${U5}','five@gmail.com'),('${U6}','six@gmail.com');
+  update profiles set full_name='X', phone='+919876543215', flat_no='5' where id in ('${U5}','${U6}')`);
+await as(U5); await db.exec(`insert into payments(utr) values ('FIVE123456')`);
+await as(U6); await db.exec(`insert into payments(utr) values ('SIX1234567')`);
+await expectErr(`select delete_member('${U5}')`, 'Only admins');
+await as(A);
+await db.exec(`update payments set status='verified' where user_id='${U6}'; insert into registrations(user_id, kind, participant) values ('${U5}','singing','Five')`);
+await expectErr(`select delete_member('${A}')`, 'your own account');
+await expectErr(`select delete_member('${M}')`, 'remove admin first');
+await expectErr(`select delete_member('${U6}')`, 'verified donation');
+await db.exec(`select delete_member('${U5}')`);
+ok((await one(`select (select count(*) from auth.users where id='${U5}') + (select count(*) from profiles where id='${U5}') + (select count(*) from payments where user_id='${U5}') + (select count(*) from registrations where user_id='${U5}') n`)).n == 0, 'delete removes login, profile, payment, sign-up');
+await db.exec(readFileSync(new URL('../docs/migrations/003-delete-member.sql', import.meta.url), 'utf8'));
+
 console.log(fails ? `${fails} failed` : 'schema: all passed');
 process.exit(fails ? 1 : 0);

@@ -21,6 +21,7 @@ let members: Row[] = [], pays: Row[] = [], regs: Row[] = [], items: Row[] = [], 
 const has = (q: string, ...v: unknown[]) => !q || v.some((x) => String(x ?? '').toLowerCase().includes(q));
 const qv = (id: string) => $<HTMLInputElement>(id).value.trim().toLowerCase();
 const byId = (id: string) => members.find((m) => m.id === id);
+let myId = '';
 /** Disable the form's buttons while saving, so a double click can't save twice. */
 const busy = (form: HTMLFormElement, fn: () => Promise<unknown>) => async (e: Event) => {
   e.preventDefault();
@@ -50,6 +51,7 @@ async function load() {
   if (me?.role !== 'admin') { show('denied'); return say('This account is not an admin.', 'हे खाते ॲडमिन नाही.'); }
   show('app');
   $('#who').textContent = session.user.email ?? '';
+  myId = session.user.id;
   await refresh();
 }
 
@@ -259,10 +261,23 @@ function renderMembers() {
   const paid = paidIds();
   $('#mem-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Contact', 'संपर्क')}</th><th>${bi('Donation', 'देणगी')}</th><th>${bi('Role', 'भूमिका')}</th></tr></thead><tbody>${members.filter((m) => has(qv('#mem-q'), flat(m), m.full_name, m.email, m.phone)).map((m) =>
     `<tr><td>${esc(flat(m))}</td><td>${esc(m.full_name)}</td><td>${esc(m.phone)}<br><small class="muted">${esc(m.email)}</small></td><td>${paid.has(m.id) ? pill('verified') : '—'}</td>
-     <td><button class="btn btn-sm" data-role="${m.role === 'admin' ? 'member' : 'admin'}" data-id="${m.id}">${m.role === 'admin' ? bi('Admin ✓ — remove', 'ॲडमिन ✓ — काढा') : bi('Make admin', 'ॲडमिन करा')}</button></td></tr>`).join('')}</tbody>`;
+     <td><button class="btn btn-sm" data-role="${m.role === 'admin' ? 'member' : 'admin'}" data-id="${m.id}">${m.role === 'admin' ? bi('Admin ✓ — remove', 'ॲडमिन ✓ — काढा') : bi('Make admin', 'ॲडमिन करा')}</button>
+       ${m.id === myId || m.role === 'admin' ? '' : `<button class="btn btn-sm btn-danger" data-delmem="${m.id}">${bi('Delete', 'हटवा')}</button>`}</td></tr>`).join('')
+       || `<tr><td colspan="5" class="muted">${bi('No members match.', 'सभासद सापडले नाहीत.')}</td></tr>`}</tbody>`;
 }
 $('#mem-q').addEventListener('input', renderMembers);
 $('#mem-table').addEventListener('click', async (e) => {
+  const d = (e.target as HTMLElement).closest<HTMLElement>('[data-delmem]');
+  if (d) {
+    const m = byId(d.dataset.delmem!)!, n = regs.filter((x) => x.user_id === m.id).length;
+    if (paidIds().has(m.id)) return say(`${m.full_name || m.email} has a verified donation, so they stay in the accounts. Reject that payment first if it was a mistake.`, `${m.full_name || m.email} यांची देणगी निश्चित आहे, त्यामुळे हिशोबात राहतील. चूक असल्यास आधी ती देणगी नाकारा.`);
+    if (!confirm(`Delete ${m.full_name || m.email} (${flat(m) || 'no flat'})?\n\nThis removes their login, profile, ${n} sign-up(s) and any unpaid payment entry. It cannot be undone; they can sign in again later as a new member.\n\nहे सभासद कायमचे हटवायचे?`)) return;
+    d.setAttribute('disabled', '');
+    const { error } = await sb.rpc('delete_member', { uid: m.id });
+    if (error) { d.removeAttribute('disabled'); return say(error.message.includes('delete_member') ? 'Run docs/migrations/003-delete-member.sql in Supabase first.' : error.message, error.message.includes('delete_member') ? 'आधी Supabase मध्ये docs/migrations/003-delete-member.sql चालवा.' : error.message); }
+    say(`${m.full_name || m.email} deleted.`, `${m.full_name || m.email} हटवले.`, true);
+    return refresh();
+  }
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-role]');
   if (!b || !confirm('Change this member\'s role? / भूमिका बदलायची?')) return;
   const { error } = await sb.from('profiles').update({ role: b.dataset.role }).eq('id', b.dataset.id!);
