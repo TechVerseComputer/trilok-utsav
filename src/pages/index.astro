@@ -14,11 +14,12 @@ const petals = Array.from({ length: 22 }, (_, i) => ({
 }));
 const notes = Array.from({ length: 9 }, (_, i) => ({ x: (5 + rnd(i, 5) * 90).toFixed(1), delay: (-rnd(i, 6) * 9).toFixed(1), ch: ['♪', '♫', '♩', '♬'][i % 4] }));
 const ribbon = [['🪔', 'Bhakti', 'भक्ती'], ['🥁', 'Music', 'संगीत'], ['💃', 'Dance', 'नृत्य'], ['🙏', 'Puja', 'पूजा'], ['🎯', 'Games', 'खेळ'], ['🌺', 'Haldi-Kunku', 'हळदी-कुंकू'], ['🎁', 'Lucky Draw', 'लकी ड्रॉ'], ['🏆', 'Prizes', 'पारितोषिके'], ['🍽️', 'Mahaprasad', 'महाप्रसाद']];
+// Sign-up cards; artwork cut from docs/art/signup-cards.webp into public/signup/N.webp
 const kinds = [
-  ['🙏', 'Satyanarayan Puja', 'सत्यनारायण पूजा', 'Couples who wish to sit for the puja.', 'पूजेला बसण्यासाठी इच्छुक सभासद.', 'k1'],
-  ['💃', 'Solo & Group Dance', 'सोलो व ग्रुप डान्स', 'No entries after the last date. Prizes for the best performance!', 'अंतिम तारखेनंतर नोंदणी नाही. सर्वोत्कृष्ट परफॉर्मन्सला पारितोषिक!', 'k2'],
-  ['🎤', 'Singing', 'गायन', 'Devotional songs welcome. Prize for the best singer!', 'भक्तिगीतांचे स्वागत. सर्वोत्कृष्ट गायनाला पारितोषिक!', 'k3'],
-  ['🏅', 'Student Felicitation', 'विद्यार्थी गौरव', '10th/12th passed this year, or State / International level champions.', 'यावर्षी १०वी/१२वी उत्तीर्ण, किंवा राज्य / आंतरराष्ट्रीय स्तरावरील विजेते.', 'k4'],
+  ['Satyanarayan Puja', 'सत्यनारायण पूजा', 'A community puja with devotion and good wishes.', 'शुभेच्छा व श्रद्धेने सामुदायिक पूजा समारंभ.'],
+  ['Solo & Group Dance', 'सोलो व ग्रुप डान्स', 'Cultural performances and dance competition.', 'विविध सांस्कृतिक सादरीकरणे आणि नृत्य स्पर्धा.'],
+  ['Singing', 'गायन', 'Devotional songs, bhavgeet and other singing.', 'भक्तिगीत, भावगीत आणि अन्य गायन स्पर्धा.'],
+  ['Student Felicitation', 'विद्यार्थी गौरव', '10th/12th passed this year, or State / International level champions.', 'यावर्षी १०वी/१२वी उत्तीर्ण, किंवा राज्य / आंतरराष्ट्रीय स्तरावरील विजेते.'],
 ];
 ---
 <Base title="Trilok Utsav 2027 — त्रिलोक उत्सव २०२७">
@@ -101,12 +102,14 @@ const kinds = [
     <p class="eyebrow">✍️ <T en="Last date" mr="अंतिम तारीख" />: <b data-deadline><T en="10 January 2027" mr="१० जानेवारी २०२७" /></b></p>
     <h2 class="sec-title"><T en="Take part — " mr="सहभागी व्हा — " /><span class="grad-text"><T en="give your names" mr="नावनोंदणी करा" /></span></h2>
     <div class="grid kinds">
-      {kinds.map(([e, en, mr, den, dmr, k]) => (
-        <a class:list={['kind', k, 'reveal']} href="/me/#signup" data-tilt>
-          <span class="em">{e}</span>
-          <h3><T en={en} mr={mr} /></h3>
-          <p><T en={den} mr={dmr} /></p>
-          <span class="go"><T en="Register →" mr="नोंदणी करा →" /></span>
+      {kinds.map(([en, mr, den, dmr], i) => (
+        <a class:list={['kind', `k${i + 1}`, 'reveal']} href="/me/#signup" data-tilt>
+          <img src={`/signup/${i + 1}.webp`} alt="" width="300" height="340" loading="lazy" />
+          <div class="kt">
+            <h3><T en={en} mr={mr} /></h3>
+            <p><T en={den} mr={dmr} /></p>
+            <span class="go"><T en="Register" mr="नोंदणी करा" /> →</span>
+          </div>
         </a>
       ))}
     </div>
@@ -250,23 +253,28 @@ const kinds = [
   .pd-nav { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; }
   .grid :global(.card p) { margin: .2rem 0 0; color: var(--muted); }
 
-  /* ── Sign-up cards: each its own colour ── */
-  .kinds { margin-top: 1.5rem; }
-  .kind { --rx: 0deg; --ry: 0deg; position: relative; overflow: hidden; display: grid; gap: .3rem; align-content: start; padding: 1.5rem; border-radius: 24px; color: #fff; text-decoration: none; min-height: 230px;
-    transform: perspective(800px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .3s var(--ease), box-shadow .3s; box-shadow: var(--shadow-lg); }
-  .kind::after { content: ''; position: absolute; width: 180px; height: 180px; right: -50px; bottom: -60px; border-radius: 50%; background: repeating-conic-gradient(#ffffff26 0 10deg, transparent 10deg 20deg); animation: spin 20s linear infinite; }
-  .kind h3 { font-size: 1.3rem; margin: 0; }
-  .kind p { margin: 0; opacity: .92; font-size: .95rem; }
-  .kind .em { font-size: 2.8rem; line-height: 1; display: inline-block; animation: bounce 2.4s ease-in-out infinite; }
-  .kind:nth-child(2) .em { animation-delay: -.6s; } .kind:nth-child(3) .em { animation-delay: -1.2s; } .kind:nth-child(4) .em { animation-delay: -1.8s; }
-  .kind .go { margin-top: auto; padding-top: .8rem; font-weight: 800; }
+  /* ── Sign-up cards: text left, artwork right (matches the committee's design) ── */
+  .kinds { margin-top: 1.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 1.4rem; }
+  .kind { --rx: 0deg; --ry: 0deg; position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; min-height: 250px; padding: 1.6rem; border-radius: 34px; color: #fff; text-decoration: none;
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .3s var(--ease), box-shadow .3s; box-shadow: var(--shadow-lg); }
+  .kind::before { content: ''; position: absolute; z-index: -2; width: 340px; height: 340px; right: -90px; top: -150px; border-radius: 50%;
+    background: repeating-conic-gradient(#ffffff1f 0 6deg, transparent 6deg 14deg); animation: spin 30s linear infinite; }
+  .kind img { position: absolute; z-index: -1; right: 0; bottom: 0; height: 100%; width: 46%; object-fit: contain; object-position: right center;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 22%); mask-image: linear-gradient(to right, transparent, #000 22%);
+    transition: transform .4s var(--ease); animation: float 6s ease-in-out infinite; }
+  .k2 img { animation-delay: -1.5s; } .k3 img { animation-delay: -3s; } .k4 img { animation-delay: -4.5s; }
+  .kind:hover img { transform: scale(1.07) rotate(-2deg); }
+  .kt { width: 56%; display: grid; gap: .5rem; justify-items: start; }
+  .kind h3 { margin: 0; font-size: clamp(1.4rem, 3.4vw, 2rem); line-height: 1.25; text-shadow: 0 4px 14px #0003; }
+  .kind p { margin: 0; font-size: clamp(.92rem, 1.6vw, 1.05rem); font-weight: 600; opacity: .95; }
+  .kind .go { margin-top: .6rem; padding: .55rem 1.2rem; border-radius: 999px; background: #fff3df; color: #2a0a2e; font-weight: 800; box-shadow: 0 10px 20px -10px #0006; transition: transform .2s var(--ease); white-space: nowrap; }
+  .kind:hover .go { transform: translateX(4px); }
   .kind:hover { box-shadow: 0 30px 50px -20px #24004699; }
-  .kind:hover .go { text-decoration: underline; }
-  @keyframes bounce { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-10px) rotate(-8deg); } 60% { transform: translateY(0) rotate(6deg); } }
-  .k1 { background: linear-gradient(140deg, #ff9e00, #ff5400 60%, #d00000); }
-  .k2 { background: linear-gradient(140deg, #ff006e, #c9184a 55%, #7209b7); }
-  .k3 { background: linear-gradient(140deg, #4361ee, #7209b7 60%, #b5179e); }
-  .k4 { background: linear-gradient(140deg, #06d6a0, #0a9396 55%, #3a0ca3); }
+  @media (max-width: 480px) { .kind { min-height: 210px; padding: 1.2rem; border-radius: 26px; } .kt { width: 60%; } .kind img { width: 44%; } }
+  .k1 { background: linear-gradient(135deg, #fd8500, #fb5704 55%, #c82101); }
+  .k2 { background: linear-gradient(135deg, #fc2176, #e60a8d 50%, #64038b); }
+  .k3 { background: linear-gradient(135deg, #3164f7, #5e37ed 45%, #510474); }
+  .k4 { background: linear-gradient(135deg, #03bf99, #02aeb6 45%, #00396c); }
 
   /* ── Content cards from the admin ── */
   .grid[data-kind] { margin-top: 1.5rem; }
