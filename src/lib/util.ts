@@ -20,9 +20,13 @@ export function normalizeUtr(input: string): string | null {
 }
 
 /** upi:// link that opens any UPI app with payee, amount and note filled in. */
+/** Society's collection account (Thane Bharat Sahakari Bank via Getepay), read from its printed QR.
+ *  Used until an admin saves a different UPI ID / QR in Settings. */
+export const PAY_DEFAULT = { vpa: 'Getepay.tbsblmqr498283@icici', qr: '/pay/upi-qr.svg' };
+
 export function upiLink(vpa: string, name: string, amount: number, note: string): string {
   const q = new URLSearchParams({ pa: vpa, pn: name, am: amount.toFixed(2), cu: 'INR', tn: note });
-  return `upi://pay?${q.toString().replace(/\+/g, '%20')}`;
+  return `upi://pay?${q.toString().replace(/\+/g, '%20').replace(/%40/g, '@')}`; // '@' kept literal like bank QRs; some apps don't decode %40
 }
 
 /** ₹1,100 in English digits or ₹१,१०० in Marathi digits. */

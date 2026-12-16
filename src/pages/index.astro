@@ -141,7 +141,11 @@ const kinds = [
         <p class="eyebrow light">💰 <T en="Donation" mr="देणगी" /></p>
         <h2><span id="fee" class="amt">₹1,100</span> <small><T en="per flat" mr="प्रति फ्लॅट" /></small></h2>
         <p><T en="Compulsory for every flat — for this programme and cultural events through the year. Scan the QR, then enter the transaction ID (UTR) in the app so the committee can confirm it." mr="प्रत्येक फ्लॅटसाठी अनिवार्य — या व वर्षभरातील कार्यक्रमांसाठी. QR स्कॅन करून पे करा आणि ॲपमध्ये ट्रान्झॅक्शन आयडी (UTR) नोंदवा, म्हणजे समिती ते तपासू शकेल." /></p>
-        <a class="btn btn-gold" href="/me/#pay" data-magnetic><T en="Pay & Submit" mr="पे करा व नोंदवा" /> <span aria-hidden="true">→</span></a>
+        <div class="paybtns">
+          <a class="btn btn-gold" id="upi-home" hidden data-magnetic><span class="en">Pay <b class="upi-amt">₹1,100</b> in UPI app</span><span class="mr">UPI ॲपने <b class="upi-amt">₹१,१००</b> भरा</span></a>
+          <a class="btn btn-glass" href="/me/#pay"><T en="Submit UTR" mr="UTR नोंदवा" /> <span aria-hidden="true">→</span></a>
+        </div>
+        <p class="vpa" id="vpa-row" hidden><T en="UPI ID" mr="UPI आयडी" />: <code id="vpa"></code> <button type="button" class="btn btn-sm btn-glass" id="vpa-copy"><T en="Copy" mr="कॉपी" /></button></p>
       </div>
       <div class="qr-frame" id="qr-frame" hidden><img id="qr" alt="Payment QR code" width="220" height="220" /></div>
     </div>
@@ -292,6 +296,9 @@ const kinds = [
   .dtxt h2 { font-size: clamp(2rem, 6vw, 3rem); margin: .2rem 0 .6rem; }
   .amt { background: var(--grad-gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .dtxt p { opacity: .95; }
+  .paybtns { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .vpa { margin: .9rem 0 0; font-size: .9rem; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  .vpa code { background: #ffffff26; padding: .2rem .5rem; border-radius: 8px; word-break: break-all; font-size: .85rem; }
   .qr-frame { position: relative; padding: 12px; border-radius: 22px; background: #fff; }
   .qr-frame::before { content: ''; position: absolute; inset: -6px; z-index: -1; border-radius: 26px; background: conic-gradient(#ffbe0b, #ff006e, #7209b7, #06d6a0, #ffbe0b); animation: spin 6s linear infinite; }
   #qr { display: block; border-radius: 12px; object-fit: contain; }

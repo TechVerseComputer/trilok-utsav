@@ -1,6 +1,6 @@
 // Admin panel. Every write is allowed only for profiles.role = 'admin' (RLS in docs/schema.sql), so hiding this page isn't the security.
 import { sb, configured, signIn } from '../lib/supabase';
-import { bi, esc, rupees, toCsv, KINDS, STATUS } from '../lib/util';
+import { bi, esc, rupees, toCsv, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
 import { fromLedger, fromPayments, book, summary, perDay, istDate, CATEGORIES, type Entry } from '../lib/ledger';
 
 type Row = Record<string, any>;
@@ -229,7 +229,7 @@ const toIst = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone:
 function renderSettings() {
   for (const k of ['reg_deadline', 'fee', 'upi_vpa', 'payee_name', 'venue_en', 'venue_mr', 'theme_en', 'theme_mr', 'contact']) (setForm.elements.namedItem(k) as HTMLInputElement).value = set[k] ?? '';
   (setForm.elements.namedItem('event_at') as HTMLInputElement).value = toIst(set.event_at);
-  if (set.qr_url) { const q = $<HTMLImageElement>('#qr'); q.src = set.qr_url; q.hidden = false; }
+  { const q = $<HTMLImageElement>('#qr'); q.src = set.qr_url || PAY_DEFAULT.qr; q.hidden = false; }
 }
 setForm.addEventListener('submit', async (e) => {
   e.preventDefault();

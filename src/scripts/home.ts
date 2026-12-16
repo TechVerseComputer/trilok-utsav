@@ -1,6 +1,6 @@
 // Fills the home page from the database, so the admin's changes show without a rebuild.
 import { sb, configured } from '../lib/supabase';
-import { bi, esc, rupees } from '../lib/util';
+import { bi, esc, rupees, upiLink, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
@@ -62,7 +62,13 @@ async function load() {
     $('#fee')!.innerHTML = both(set.fee);
     const dl = new Date(`${set.reg_deadline}T00:00:00+05:30`);
     $('[data-deadline]')!.innerHTML = bi(dl.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }), dl.toLocaleDateString('mr-IN', { day: 'numeric', month: 'long', year: 'numeric' }));
-    if (set.qr_url) { ($('#qr') as HTMLImageElement).src = set.qr_url; $('#qr-frame')!.hidden = false; }
+    const vpa = set.upi_vpa || PAY_DEFAULT.vpa;
+    ($('#qr') as HTMLImageElement).src = set.qr_url || PAY_DEFAULT.qr; $('#qr-frame')!.hidden = false;
+    const upi = $('#upi-home') as HTMLAnchorElement;
+    upi.href = upiLink(vpa, set.payee_name, Number(set.fee), 'Trilok Utsav donation');
+    upi.querySelectorAll<HTMLElement>('.upi-amt').forEach((el) => (el.textContent = rupees(set.fee, el.closest('.mr') ? 'mr' : 'en')));
+    upi.hidden = false;
+    $('#vpa')!.textContent = vpa; $('#vpa-row')!.hidden = false;
     if (set.contact) { $('#contact')!.innerHTML = `${bi('Cultural committee:', 'सांस्कृतिक समिती:')} ${esc(set.contact)}`; $('#contact')!.hidden = false; }
   }
   const items: Row[] = it.data ?? [];
@@ -109,3 +115,9 @@ if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').mat
     el.addEventListener('pointerleave', () => { el.style.translate = ''; });
   });
 }
+
+$('#vpa-copy')?.addEventListener('click', async (e) => {
+  const b = e.currentTarget as HTMLElement;
+  try { await navigator.clipboard.writeText($('#vpa')!.textContent!); b.innerHTML = bi('Copied ✓', 'कॉपी झाले ✓'); }
+  catch { getSelection()?.selectAllChildren($('#vpa')!); }   // no clipboard permission: select it for manual copy
+});

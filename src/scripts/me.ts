@@ -1,6 +1,6 @@
 // Member page: own profile, own donation payment, own sign-ups. RLS limits every query to this user's rows.
 import { sb, configured, signIn } from '../lib/supabase';
-import { bi, esc, normalizePhone, normalizeUtr, upiLink, rupees, KINDS, STATUS } from '../lib/util';
+import { bi, esc, normalizePhone, normalizeUtr, upiLink, rupees, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -62,8 +62,8 @@ async function loadPay() {
   const canPay = !live && profileDone();
   $('#pay-form').hidden = !canPay;
   if (canPay) {
-    if (set.qr_url) { const q = $<HTMLImageElement>('#qr'); q.src = set.qr_url; q.hidden = false; }
-    if (set.upi_vpa) { const a = $<HTMLAnchorElement>('#upi'); a.href = upiLink(set.upi_vpa, set.payee_name, Number(set.fee), `Trilok Utsav ${me.wing ? me.wing + '-' : ''}${me.flat_no}`); a.hidden = false; }
+    { const q = $<HTMLImageElement>('#qr'); q.src = set.qr_url || PAY_DEFAULT.qr; q.hidden = false; }
+    { const a = $<HTMLAnchorElement>('#upi'); a.href = upiLink(set.upi_vpa || PAY_DEFAULT.vpa, set.payee_name, Number(set.fee), `Trilok Utsav ${me.wing ? me.wing + '-' : ''}${me.flat_no}`); a.hidden = false; }
   }
 }
 
