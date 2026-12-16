@@ -43,6 +43,14 @@ import { KINDS } from '../lib/util';
       <section class="card card-glow" id="pay">
         <h2>2. <T en="Donation" mr="देणगी" /> <span id="fee"></span> <small class="muted"><T en="per flat" mr="प्रति फ्लॅट" /></small></h2>
         <div id="pay-status"></div>
+        <dialog class="receipt" id="receipt" aria-labelledby="rc-title">
+          <div id="rc-body"></div>
+          <div class="rc-actions no-print">
+            <button type="button" class="btn btn-primary" id="rc-print"><T en="Download PDF" mr="PDF डाउनलोड" /></button>
+            <button type="button" class="btn" id="rc-share"><T en="Share" mr="शेअर करा" /></button>
+            <form method="dialog"><button class="btn"><T en="Close" mr="बंद करा" /></button></form>
+          </div>
+        </dialog>
         <div id="pay-form" hidden>
           <ol class="steps">
             <li><T en="Scan the QR with any UPI app (GPay, PhonePe, Paytm…) and pay the amount." mr="कोणत्याही UPI ॲपने (GPay, PhonePe, Paytm…) QR स्कॅन करून रक्कम पे करा." /></li>
@@ -106,5 +114,24 @@ import { KINDS } from '../lib/util';
   .mine :global(li small) { flex-basis: 100%; color: var(--muted); }
   .photo { display: grid; gap: .5rem; padding: .9rem; border: 1px dashed #e3cdb2; border-radius: 14px; background: #fffaf5; }
   .photo input { padding: .5rem; background: #fff; }
+  .receipt { width: min(440px, 100% - 2rem); border: 0; border-radius: 20px; padding: 1.6rem; color: var(--text); box-shadow: var(--shadow-lg); }
+  .receipt::backdrop { background: #240046b3; }
+  .receipt :global(.rc-head) { text-align: center; border-bottom: 2px dashed var(--line); padding-bottom: .8rem; margin-bottom: .8rem; }
+  .receipt :global(.rc-head img) { margin: 0 auto .4rem; border-radius: 50%; }
+  .receipt :global(.rc-head h2) { margin: 0; font-size: 1.15rem; }
+  .receipt :global(.rc-head p) { margin: .2rem 0 0; color: var(--muted); font-size: .85rem; }
+  .receipt :global(dl) { display: grid; grid-template-columns: auto 1fr; gap: .45rem 1rem; margin: 0; }
+  .receipt :global(dt) { color: var(--muted); font-size: .85rem; }
+  .receipt :global(dd) { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+  .receipt :global(.rc-amt) { font-size: 1.3rem; color: var(--brand-2); }
+  .receipt :global(.rc-foot) { margin: 1rem 0 0; text-align: center; font-size: .85rem; color: var(--muted); }
+  .rc-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin-top: 1.2rem; }
+  @media print {
+    :global(body *) { visibility: hidden; }
+    .receipt, .receipt :global(*) { visibility: visible; }
+    .receipt { position: absolute; inset: 0 auto auto 0; margin: 0; box-shadow: none; width: 100%; max-width: 480px; }
+    .receipt::backdrop { display: none; }
+    .no-print { display: none; }
+  }
   #photo-preview { max-width: 220px; max-height: 220px; border-radius: 10px; border: 1px solid var(--line); object-fit: contain; }
 </style>

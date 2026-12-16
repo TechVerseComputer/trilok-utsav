@@ -66,7 +66,8 @@ create table settings (
   venue_mr      text not null default 'सोसायटी परिसर',
   theme_en      text not null default 'Bhakticha Jagar — an evening of devotional songs, dance and music',
   theme_mr      text not null default 'भक्तीचा जागर — भक्तिगीते, नृत्य आणि संगीताचा सोहळा',
-  contact       text                                     -- cultural committee phone / names
+  contact       text,                                    -- cultural committee phone / names
+  gallery_url   text check (gallery_url ~ '^https://\S+$')   -- Google Drive photos folder, shown on home page
 );
 insert into settings default values;
 

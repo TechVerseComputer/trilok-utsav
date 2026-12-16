@@ -24,6 +24,9 @@ export function normalizeUtr(input: string): string | null {
  *  Used until an admin saves a different UPI ID / QR in Settings. */
 export const PAY_DEFAULT = { vpa: 'Getepay.tbsblmqr498283@icici', qr: '/pay/upi-qr.svg' };
 
+/** WhatsApp link with a ready message; with a phone it opens that chat, without one the contact picker. */
+export const waLink = (text: string, phone?: string | null) => `https://wa.me/${(phone ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+
 export function upiLink(vpa: string, name: string, amount: number, note: string): string {
   const q = new URLSearchParams({ pa: vpa, pn: name, am: amount.toFixed(2), cu: 'INR', tn: note });
   return `upi://pay?${q.toString().replace(/\+/g, '%20').replace(/%40/g, '@')}`; // '@' kept literal like bank QRs; some apps don't decode %40

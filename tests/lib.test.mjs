@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { esc, bi, normalizePhone, normalizeUtr, upiLink, rupees, toCsv } from '../src/lib/util.ts';
+import { esc, bi, normalizePhone, normalizeUtr, upiLink, rupees, toCsv, waLink } from '../src/lib/util.ts';
+assert.equal(waLink('नमस्कार & hi', '+919920755236'), 'https://wa.me/919920755236?text=%E0%A4%A8%E0%A4%AE%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A4%BE%E0%A4%B0%20%26%20hi');
+assert.equal(waLink('x'), 'https://wa.me/?text=x');
 
 assert.equal(esc('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
 assert.equal(bi('A<', 'ब'), '<span class="en">A&lt;</span><span class="mr">ब</span>');

@@ -1,7 +1,7 @@
 // Fills the home page from the database, so the admin's changes show without a rebuild.
 // Fast path: draw at once from the last copy (saved on this phone, or baked in at deploy), then refresh from the network.
 import { homeData } from '../lib/env';
-import { bi, esc, rupees, upiLink, PAY_DEFAULT } from '../lib/util';
+import { bi, esc, rupees, upiLink, waLink, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
@@ -70,6 +70,20 @@ function render(d: Data) {
     upi.hidden = false;
     $('#vpa')!.innerHTML = esc(vpa).replace('@', '<wbr>@');   // if it must wrap, wrap before @
     $('#vpa-row')!.hidden = false;
+    ($('#wa-share') as HTMLAnchorElement).href = waLink(`🙏 *त्रिलोक हाइट्स को.ऑ.हौ.सो.*
+वार्षिक स्नेहसंमेलन व सत्यनारायण पूजा २०२७
+
+📅 ${new Date(set.event_at).toLocaleDateString('mr-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}
+📍 ${set.venue_mr}
+✨ ${set.theme_mr}
+
+संपूर्ण कार्यक्रम, नावनोंदणी व देणगीसाठी:
+${location.origin}/
+
+सर्वांनी अवश्य उपस्थित राहावे! 🪔`);
+    const g = set.gallery_url as string | null;
+    if (g) ($('#gallery-link') as HTMLAnchorElement).href = g;
+    $('#gallery')!.hidden = !g;
     if (set.contact) {
       // phone numbers in the contact text become tap-to-call links
       const text = esc(set.contact).replace(/(\+?\d[\d\s-]{8,}\d)/g, (m: string) => `<a href="tel:${m.replace(/[^\d+]/g, '')}">${m}</a>`);

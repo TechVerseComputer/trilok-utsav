@@ -1,6 +1,6 @@
 // Member page: own profile, own donation payment, own sign-ups. RLS limits every query to this user's rows.
 import { sb, configured, signIn } from '../lib/supabase';
-import { bi, esc, normalizePhone, normalizeUtr, upiLink, rupees, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
+import { bi, esc, normalizePhone, normalizeUtr, upiLink, waLink, rupees, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -71,9 +71,11 @@ async function loadPay() {
   const rej = data.find((x) => x.status === 'rejected');
   $('#pay-status').innerHTML = live
     ? `<p>${pill(live.status)} ${bi(rupees(live.amount), rupees(live.amount, 'mr'))} · ${live.method === 'cash' ? bi('Cash', 'रोख') : `UTR ${esc(live.utr)}`}</p>
+       ${live.status === 'verified' ? `<button type="button" class="btn btn-sm" id="rc-open">${bi('View receipt', 'पावती पहा')}</button>` : ''}
        ${live.status === 'pending' ? `<p class="muted">${bi('The committee will check and confirm your payment.', 'समिती तुमचे पेमेंट तपासून निश्चित करेल.')}</p>` : `<p>${bi('Thank you for your contribution! 🙏', 'आपल्या देणगीबद्दल धन्यवाद! 🙏')}</p>`}`
     : rej ? `<p class="alert">${bi('Your last payment was not accepted.', 'तुमचे मागील पेमेंट स्वीकारले गेले नाही.')} ${esc(rej.note ?? '')}</p>`
     : !profileDone() ? `<p class="muted">${bi('Save your profile first.', 'आधी तुमची माहिती जतन करा.')}</p>` : '';
+  paid = live?.status === 'verified' ? live : null;
   const canPay = !live && profileDone();
   $('#pay-form').hidden = !canPay;
   if (canPay) {
@@ -81,6 +83,29 @@ async function loadPay() {
     { const a = $<HTMLAnchorElement>('#upi'); a.href = upiLink(set.upi_vpa || PAY_DEFAULT.vpa, set.payee_name, Number(set.fee), `Trilok Utsav ${me.wing ? me.wing + '-' : ''}${me.flat_no}`); a.hidden = false; }
   }
 }
+
+// Donation receipt: shown once the committee verifies the payment. PDF via the browser's "Save as PDF" print option.
+let paid: Row | null = null;
+const rcNo = (p: Row) => `TU27-${String(p.id).padStart(4, '0')}`;
+const rcDate = (p: Row) => new Date(p.verified_at || p.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const rcFlat = () => `${me.wing ? me.wing + '-' : ''}${me.flat_no ?? ''}`;
+$('#pay-status').addEventListener('click', (e) => {
+  if (!paid || !(e.target as HTMLElement).closest('#rc-open')) return;
+  const p = paid, row = (en: string, m: string, v: string, cls = '') => `<dt>${en} / ${m}</dt><dd class="${cls}">${v}</dd>`;
+  $('#rc-body').innerHTML = `<div class="rc-head"><img src="/icons/icon-192.png" alt="" width="64" height="64" />
+      <h2 id="rc-title">${esc(set.payee_name || 'Trilok Heights')} CHS</h2><p>Trilok Utsav 2027 · त्रिलोक उत्सव २०२७</p><p><b>Donation receipt / देणगी पावती</b></p></div>
+    <dl>${row('Receipt no.', 'पावती क्र.', rcNo(p))}${row('Date', 'दिनांक', rcDate(p))}${row('Name', 'नाव', esc(me.full_name))}${row('Flat', 'फ्लॅट', esc(rcFlat()))}
+      ${row('Amount', 'रक्कम', rupees(p.amount), 'rc-amt')}${row('Mode', 'पद्धत', p.method === 'cash' ? 'Cash / रोख' : 'UPI')}${p.utr ? row('UTR', 'UTR', esc(p.utr)) : ''}</dl>
+    <p class="rc-foot">Thank you for your contribution! 🙏<br>आपल्या देणगीबद्दल धन्यवाद!</p>`;
+  $<HTMLDialogElement>('#receipt').showModal();
+});
+$('#rc-print').addEventListener('click', () => print());
+$('#rc-share').addEventListener('click', async () => {
+  if (!paid) return;
+  const text = `🙏 Trilok Utsav 2027 — देणगी पावती\nपावती क्र.: ${rcNo(paid)}\nनाव: ${me.full_name}\nफ्लॅट: ${rcFlat()}\nरक्कम: ${rupees(paid.amount)}${paid.utr ? `\nUTR: ${paid.utr}` : ''}\nदिनांक: ${rcDate(paid)}\n\nआपल्या देणगीबद्दल धन्यवाद!`;
+  if (navigator.share) { try { await navigator.share({ title: 'Trilok Utsav receipt', text }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
+  open(waLink(text), '_blank', 'noopener');
+});
 
 async function loadRegs() {
   const { data, error } = await sb.from('registrations').select('*').order('id');

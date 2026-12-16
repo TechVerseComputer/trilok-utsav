@@ -1,6 +1,6 @@
 // Admin panel. Every write is allowed only for profiles.role = 'admin' (RLS in docs/schema.sql), so hiding this page isn't the security.
 import { sb, configured, signIn } from '../lib/supabase';
-import { bi, esc, rupees, toCsv, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
+import { bi, esc, rupees, toCsv, waLink, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
 import { fromLedger, fromPayments, book, summary, perDay, istDate, CATEGORIES, type Entry } from '../lib/ledger';
 
 type Row = Record<string, any>;
@@ -137,13 +137,24 @@ function renderDash() {
   $('#recent').innerHTML = recent.map((x) => `<li><span>${x.html}<small>${day(x.at)}</small></span><span>${x.right}</span></li>`).join('') || `<li class="muted">—</li>`;
 }
 
+// Polite Marathi reminder for a member whose flat hasn't paid yet.
+const reminder = (m: Row) => `नमस्कार ${m.full_name || ''} 🙏
+त्रिलोक उत्सव २०२७ (२६ जानेवारी) साठी फ्लॅट ${flat(m)} ची देणगी ${rupees(set.fee)} अजून बाकी आहे.
+कृपया येथे UPI ने भरा आणि UTR नोंदवा:
+${location.origin}/me/#pay
+
+धन्यवाद,
+सांस्कृतिक समिती, त्रिलोक हाइट्स`;
+
 function renderPays() {
   const f = $<HTMLSelectElement>('#pay-filter').value;
   if (f === 'unpaid') {
     const paid = paidIds(), pend = new Set(pays.filter((x) => x.status === 'pending').map((x) => x.user_id));
-    const q = qv('#pay-q'), rows = members.filter((x) => !paid.has(x.id) && has(q, flat(x), x.full_name, x.email, x.phone));
-    $('#pay-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Phone', 'फोन')}</th><th></th></tr></thead><tbody>${rows.map((x) =>
-      `<tr><td>${esc(flat(x))}</td><td>${esc(x.full_name || x.email)}</td><td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : ''}</td><td>${pend.has(x.id) ? pill('pending') : ''}</td></tr>`).join('')}</tbody>`;
+    const paidFlats = new Set(members.filter((m) => paid.has(m.id) && m.flat_no).map(flat));   // one payment covers the whole flat
+    const q = qv('#pay-q'), rows = members.filter((x) => !paid.has(x.id) && !(x.flat_no && paidFlats.has(flat(x))) && has(q, flat(x), x.full_name, x.email, x.phone));
+    $('#pay-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Phone', 'फोन')}</th><th></th><th>${bi('Remind', 'आठवण')}</th></tr></thead><tbody>${rows.map((x) =>
+      `<tr><td>${esc(flat(x))}</td><td>${esc(x.full_name || x.email)}</td><td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : ''}</td><td>${pend.has(x.id) ? pill('pending') : ''}</td>
+       <td>${x.phone && !pend.has(x.id) ? `<a class="btn btn-sm wa" href="${esc(waLink(reminder(x), x.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">${bi('Everyone has paid. 🎉', 'सर्वांनी देणगी दिली. 🎉')}</td></tr>`}</tbody>`;
   } else {
     const q = qv('#pay-q'), rows = pays.filter((x) => (!f || x.status === f) && has(q, flat(byId(x.user_id)), byId(x.user_id)?.full_name, byId(x.user_id)?.phone, x.utr, x.amount));
     $('#pay-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Amount', 'रक्कम')}</th><th>UTR</th><th>${bi('When', 'केव्हा')}</th><th>${bi('Status', 'स्थिती')}</th><th></th></tr></thead><tbody>${rows.map((x) => {
@@ -236,15 +247,20 @@ itemForm.addEventListener('submit', async (e) => {
 const setForm = $<HTMLFormElement>('#set-form');
 const toIst = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).slice(0, 16).replace(' ', 'T');
 function renderSettings() {
-  for (const k of ['reg_deadline', 'fee', 'upi_vpa', 'payee_name', 'venue_en', 'venue_mr', 'theme_en', 'theme_mr', 'contact']) (setForm.elements.namedItem(k) as HTMLInputElement).value = set[k] ?? '';
+  for (const k of ['reg_deadline', 'fee', 'upi_vpa', 'payee_name', 'venue_en', 'venue_mr', 'theme_en', 'theme_mr', 'contact', 'gallery_url']) (setForm.elements.namedItem(k) as HTMLInputElement).value = set[k] ?? '';
   (setForm.elements.namedItem('event_at') as HTMLInputElement).value = toIst(set.event_at);
   { const q = $<HTMLImageElement>('#qr'); q.src = set.qr_url || PAY_DEFAULT.qr; q.hidden = false; }
 }
 setForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const fd = Object.fromEntries(new FormData(setForm)) as Record<string, string>;
+  const gallery = fd.gallery_url.trim();
+  if (gallery && !/^https:\/\/\S+$/.test(gallery)) return say('Gallery link must start with https://', 'गॅलरी लिंक https:// ने सुरू व्हायला हवी');
+  const hasGallery = 'gallery_url' in set;   // column added by docs/migrations/005-gallery.sql
+  if (gallery && !hasGallery) return say('Run docs/migrations/005-gallery.sql in Supabase first.', 'आधी Supabase मध्ये 005-gallery.sql चालवा.');
+  delete fd.gallery_url;
   const { error } = await sb.from('settings').update({
-    ...fd, event_at: new Date(`${fd.event_at}:00+05:30`).toISOString(), fee: Number(fd.fee), upi_vpa: fd.upi_vpa.trim() || null, contact: fd.contact.trim() || null,
+    ...fd, event_at: new Date(`${fd.event_at}:00+05:30`).toISOString(), fee: Number(fd.fee), upi_vpa: fd.upi_vpa.trim() || null, contact: fd.contact.trim() || null, ...(hasGallery && { gallery_url: gallery || null }),
   }).eq('id', 1);
   if (error) return sayErr(error);
   say('Settings saved.', 'सेटिंग्ज जतन झाल्या.', true);

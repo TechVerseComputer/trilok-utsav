@@ -89,5 +89,11 @@ ok(bk.public === false && Number(bk.file_size_limit) === 5242880, 'docs bucket p
 await as(A);
 await db.exec(readFileSync(new URL('../docs/migrations/004-signup-photo.sql', import.meta.url), 'utf8'));
 
+// gallery link: https only; migration re-runnable
+await db.exec(readFileSync(new URL('../docs/migrations/005-gallery.sql', import.meta.url), 'utf8'));
+await expectErr(`update settings set gallery_url = 'javascript:alert(1)'`, 'gallery_url');
+await db.exec(`update settings set gallery_url = 'https://drive.google.com/drive/folders/abc'`);
+ok((await one(`select gallery_url from settings`)).gallery_url.startsWith('https://'), 'gallery link saved');
+
 console.log(fails ? `${fails} failed` : 'schema: all passed');
 process.exit(fails ? 1 : 0);
