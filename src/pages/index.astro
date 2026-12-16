@@ -62,8 +62,8 @@ const kinds = [
       <div class="stage" aria-hidden="true">
         <Mandala class="big" />
         <div class="emblem" data-tilt><Image src={emblem} alt="" width={320} height={320} widths={[320, 640]} sizes="320px" loading="eager" fetchpriority="high" /></div>
-        <Image class="dz l" src={dancerWoman} alt="" widths={[180, 360]} sizes="(max-width: 600px) 110px, 180px" loading="eager" />
-        <Image class="dz r" src={hostMan} alt="" widths={[180, 360]} sizes="(max-width: 600px) 110px, 180px" loading="eager" />
+        <Image class="dz l" src={hostMan} alt="" widths={[240, 480]} sizes="(max-width: 600px) 160px, 240px" loading="eager" />
+        <Image class="dz r" src={dancerWoman} alt="" widths={[240, 480]} sizes="(max-width: 600px) 160px, 240px" loading="eager" />
         <div class="diyas"><Diya /><Diya delay="-.4s" /><Diya delay="-.8s" /><Diya delay="-.2s" /><Diya delay="-.6s" /></div>
       </div>
     </div>
@@ -212,9 +212,10 @@ const kinds = [
     transform: perspective(800px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .3s var(--ease); animation: float 6s ease-in-out infinite; }
   .emblem :global(img) { width: 100%; height: 100%; border-radius: 50%; }
   @keyframes float { 50% { translate: 0 -12px; } }
-  .stage :global(.dz) { position: absolute; bottom: -.5rem; width: clamp(96px, 17vw, 180px); height: auto; filter: drop-shadow(0 12px 14px #24004699); transform-origin: 50% 100%; }
-  .stage :global(.dz.l) { left: -4%; animation: sway 3.2s ease-in-out infinite alternate; }
-  .stage :global(.dz.r) { right: -4%; scale: -1 1; animation: sway 3.8s -1.2s ease-in-out infinite alternate; }  /* mirrored: he presents toward the emblem */
+  .stage :global(.dz) { position: absolute; bottom: -.5rem; width: 44%; height: auto; filter: drop-shadow(0 12px 14px #24004699); transform-origin: 50% 100%; }
+  .stage :global(.dz.l) { left: -14%; animation: sway 3.2s ease-in-out infinite alternate; }
+  .stage :global(.dz.r) { right: -14%; animation: sway 3.8s -1.2s ease-in-out infinite alternate; }
+  @media (max-width: 899px) { .stage :global(.dz.l) { left: -2%; } .stage :global(.dz.r) { right: -2%; } }  /* stage is full width here: keep figures on screen */
   @keyframes sway { from { rotate: -3deg; translate: 0 0; } to { rotate: 3deg; translate: 0 -6px; } }
   .diyas { position: absolute; bottom: -1.5rem; left: 50%; translate: -50% 0; display: flex; gap: .6rem; }
   .diyas :global(.diya) { width: 46px; filter: drop-shadow(0 0 10px #ffbe0b); }
