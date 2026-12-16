@@ -176,7 +176,7 @@ const kinds = [
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); animation: ping 2s infinite; }
   @keyframes ping { 0% { box-shadow: 0 0 0 0 #ffbe0b99; } 70%, 100% { box-shadow: 0 0 0 10px #ffbe0b00; } }
   h1 { font-size: clamp(2.3rem, 6vw, 4.2rem); line-height: 1.2; text-shadow: 0 8px 30px #24004666; }
-  :global(html:not(.mr)) h1 { font-size: clamp(2rem, 4.6vw, 3.4rem); } /* Poppins runs wider than Devanagari */
+  :global(html:not(.mr)) h1 { letter-spacing: -.02em; }
   .line { display: block; }
   .line > span { display: block; animation: up 1s var(--ease) both; }
   .line:nth-child(2) > span { animation-delay: .12s; }
