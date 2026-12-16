@@ -1,3 +1,9 @@
+/* English: Poppins (Latin files only, so Devanagari never uses Poppins' own Hindi glyphs). Marathi: Noto Sans Devanagari. */
+@import '@fontsource/poppins/latin-400.css';
+@import '@fontsource/poppins/latin-500.css';
+@import '@fontsource/poppins/latin-600.css';
+@import '@fontsource/poppins/latin-700.css';
+@import '@fontsource/poppins/latin-800.css';
 @import '@fontsource-variable/noto-sans-devanagari/wght.css';
 
 /* Festive "utsav" theme: magenta → saffron → marigold, royal violet, gold */
@@ -21,7 +27,7 @@
   --shadow-lg: 0 30px 60px -28px #7209b799;
   --radius: 20px;
   --ease: cubic-bezier(.2, .8, .2, 1);
-  --font: 'Noto Sans Devanagari Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: 'Poppins', 'Noto Sans Devanagari Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 /* language switch: both texts are in the page, only one shows */
 html.mr .en, html:not(.mr) .mr { display: none !important; }
