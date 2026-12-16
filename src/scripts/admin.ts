@@ -1,10 +1,11 @@
 // Admin panel. Every write is allowed only for profiles.role = 'admin' (RLS in docs/schema.sql), so hiding this page isn't the security.
 import { sb, configured, signIn } from '../lib/supabase';
 import { bi, esc, rupees, toCsv, KINDS, STATUS } from '../lib/util';
+import { fromLedger, fromPayments, book, summary, perDay, istDate, CATEGORIES, type Entry } from '../lib/ledger';
 
 type Row = Record<string, any>;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
-const say = (en: string, mr = en, good = false) => { const a = $('#alert'); a.innerHTML = bi(en, mr); a.className = good ? 'alert ok' : 'alert'; a.hidden = false; };
+const say = (en: string, mr = en, good = false) => { const a = $(document.querySelector('[data-view=app]')!.hasAttribute('hidden') ? '#alert-denied' : '#alert'); a.innerHTML = bi(en, mr); a.className = good ? 'alert ok' : 'alert'; a.hidden = false; };
 const sayErr = (e: { message: string }) => say(e.message);
 const show = (v: string) => document.querySelectorAll<HTMLElement>('[data-view]').forEach((el) => (el.hidden = el.dataset.view !== v));
 const pill = (s: string) => `<span class="pill ${s}">${bi(...(STATUS[s] ?? [s, s]))}</span>`;
@@ -16,14 +17,23 @@ const download = (name: string, rows: (string | number | null)[][]) => {
   a.download = name; a.click(); URL.revokeObjectURL(a.href);
 };
 
-let members: Row[] = [], pays: Row[] = [], regs: Row[] = [], items: Row[] = [], set: Row = {};
+let members: Row[] = [], pays: Row[] = [], regs: Row[] = [], items: Row[] = [], set: Row = {}, ledger: Row[] = [], ledgerReady = true;
+const has = (q: string, ...v: unknown[]) => !q || v.some((x) => String(x ?? '').toLowerCase().includes(q));
+const qv = (id: string) => $<HTMLInputElement>(id).value.trim().toLowerCase();
 const byId = (id: string) => members.find((m) => m.id === id);
 
 $('#google').addEventListener('click', () => signIn('/admin/'));
-document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+function openTab(k: string) {
+  const b = document.querySelector<HTMLElement>(`[data-tab="${k}"]`) ?? document.querySelector<HTMLElement>('[data-tab]')!;
   document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
   document.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== b.dataset.tab));
-}));
+  $('#page-title').innerHTML = b.querySelector('.lbl')!.innerHTML;
+  $('#crumb').innerHTML = bi('Trilok Utsav · Admin', 'त्रिलोक उत्सव · ॲडमिन');
+  history.replaceState(null, '', `#${b.dataset.tab}`);
+}
+document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { openTab(b.dataset.tab!); scrollTo({ top: 0 }); }));
+openTab(location.hash.slice(1));
+$('#refresh').addEventListener('click', () => refresh());
 
 async function load() {
   if (!configured) return say('Database not connected yet — see README.', 'डेटाबेस अजून जोडलेला नाही — README पहा.');
@@ -32,46 +42,92 @@ async function load() {
   const { data: me } = await sb.from('profiles').select('role').eq('id', session.user.id).single();
   if (me?.role !== 'admin') { show('denied'); return say('This account is not an admin.', 'हे खाते ॲडमिन नाही.'); }
   show('app');
+  $('#who').textContent = session.user.email ?? '';
   await refresh();
 }
 
 async function refresh() {
-  const [m, p, r, i, s] = await Promise.all([
+  const [m, p, r, i, s, l] = await Promise.all([
     sb.from('profiles').select('*').order('wing').order('flat_no'),
     sb.from('payments').select('*').order('id', { ascending: false }),
     sb.from('registrations').select('*').order('kind').order('id'),
     sb.from('items').select('*').order('kind').order('sort').order('id'),
     sb.from('settings').select('*').single(),
+    sb.from('ledger').select('*').order('on_date').order('id'),
   ]);
   const err = [m, p, r, i, s].find((x) => x.error)?.error;
   if (err) return sayErr(err);
   members = m.data!; pays = p.data!; regs = r.data!; items = i.data!; set = s.data!;
-  renderStats(); renderPays(); renderRegs(); renderItems(); renderSettings(); renderMembers();
+  ledgerReady = !l.error; ledger = l.data ?? [];   // error = 002-ledger.sql not run yet
+  renderCounts(); renderDash(); renderPays(); renderRegs(); renderItems(); renderSettings(); renderMembers(); renderAccounts();
+  $('#updated').innerHTML = bi('Updated ', 'अपडेट ') + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 }
 
 const paidIds = () => new Set(pays.filter((x) => x.status === 'verified').map((x) => x.user_id));
 
-function renderStats() {
-  const ok = pays.filter((x) => x.status === 'verified');
-  const flats = new Set(ok.map((x) => flat(byId(x.user_id)))).size;
-  const total = ok.reduce((a, x) => a + Number(x.amount), 0);
-  const cards: [string, string, string | number][] = [
-    ['Collected', 'जमा', rupees(total)], ['Flats paid', 'फ्लॅट भरले', flats],
-    ['To check', 'तपासणी बाकी', pays.filter((x) => x.status === 'pending').length],
-    ['Sign-ups', 'नावनोंदणी', regs.filter((x) => x.status !== 'rejected').length], ['Members', 'सभासद', members.length],
-  ];
-  $('#stats').innerHTML = cards.map(([en, mr, v]) => `<div><b>${esc(v)}</b>${bi(en, mr)}</div>`).join('');
+const entries = (): Entry[] => [...fromLedger(ledger), ...fromPayments(pays, (id) => { const p = byId(id); return `${flat(p)} ${p?.full_name ?? ''}`.trim(); })];
+const kpi = (en: string, mr: string, v: string | number, sub = '', c = '') => `<div class="kpi"${c ? ` style="--c:${c}"` : ''}><small>${bi(en, mr)}</small><b>${esc(v)}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
+const barRow = (label: string, v: number, max: number, text: string, c = '') => `<div class="b"><span>${label}</span><b>${text}</b><i style="--w:${max ? Math.max(2, (v / max) * 100) : 0}%${c ? `;--c:${c}` : ''}"></i></div>`;
+const MODE: Record<string, [string, string]> = { cash: ['Cash in hand', 'रोख शिल्लक'], upi: ['UPI', 'UPI'], bank: ['Bank', 'बँक'], cheque: ['Cheque', 'चेक'] };
+
+function renderCounts() {
+  const n: Record<string, number> = { payments: pays.filter((x) => x.status === 'pending').length, regs: regs.filter((x) => x.status === 'pending').length };
+  document.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => { const v = n[el.dataset.count!]; el.hidden = !v; el.textContent = String(v ?? ''); });
+}
+
+function renderDash() {
+  const all = entries(), b = book(all, {}), paidFlats = paidIds().size;
+  const pend = pays.filter((x) => x.status === 'pending');
+  $('#kpis').innerHTML = [
+    kpi('Total collected', 'एकूण जमा', rupees(b.income), bi(`${paidFlats} flats + other`, `${paidFlats} फ्लॅट + इतर`), '#12b76a'),
+    kpi('Total spent', 'एकूण खर्च', rupees(b.expense), bi(`${ledger.filter((x) => x.kind === 'expense').length} vouchers`, `${ledger.filter((x) => x.kind === 'expense').length} व्हाउचर`), '#e5197a'),
+    kpi('Balance', 'शिल्लक', rupees(b.closing), bi('in hand + bank', 'हातात + बँकेत'), '#7209b7'),
+    kpi('To check', 'तपासणी बाकी', pend.length, rupees(pend.reduce((a, x) => a + Number(x.amount), 0)), '#f79009'),
+    kpi('Sign-ups', 'नावनोंदणी', regs.filter((x) => x.status !== 'rejected').length, bi(`${regs.filter((x) => x.status === 'pending').length} to confirm`, `${regs.filter((x) => x.status === 'pending').length} बाकी`), '#0ba5ec'),
+    kpi('Members', 'सभासद', members.length, bi(`${members.filter((x) => !x.flat_no).length} without flat no.`, `${members.filter((x) => !x.flat_no).length} फ्लॅट क्र. नाही`), '#f04438'),
+  ].join('');
+
+  // 14-day bars: income vs expense
+  const today = istDate(new Date().toISOString()), ins = perDay(all, 'income', today, 14), outs = perDay(all, 'expense', today, 14);
+  const max = Math.max(1, ...ins.map((d) => d.amount), ...outs.map((d) => d.amount)), W = 560, H = 200, bw = W / 14;
+  const y = (v: number) => H - 20 - (v / max) * (H - 40);
+  $('#chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Money in and out, last 14 days">
+    ${[0, .5, 1].map((f) => `<line x1="0" x2="${W}" y1="${y(max * f)}" y2="${y(max * f)}"/><text x="2" y="${y(max * f) - 3}">₹${Math.round(max * f).toLocaleString('en-IN')}</text>`).join('')}
+    ${ins.map((d, i) => `<rect class="in" x="${i * bw + bw * .18}" y="${y(d.amount)}" width="${bw * .3}" height="${H - 20 - y(d.amount)}" rx="3"><title>${d.date} in ₹${d.amount}</title></rect>
+      <rect class="out" x="${i * bw + bw * .52}" y="${y(outs[i].amount)}" width="${bw * .3}" height="${H - 20 - y(outs[i].amount)}" rx="3"><title>${d.date} out ₹${outs[i].amount}</title></rect>
+      <text x="${i * bw + bw / 2}" y="${H - 4}" text-anchor="middle">${Number(d.date.slice(8))}</text>`).join('')}
+  </svg>`;
+
+  const pct = members.length ? Math.round((paidFlats / members.length) * 100) : 0;
+  $('#goal').innerHTML = `<div class="ring"><div style="--p:${pct}"><b>${pct}%</b></div><p>${bi(`<b>${paidFlats}</b> of ${members.length} registered flats have paid.`, `${members.length} पैकी <b>${paidFlats}</b> फ्लॅटनी देणगी दिली.`)}<br><small class="muted">${bi('Target', 'लक्ष्य')} ${rupees(members.length * Number(set.fee ?? 0))}</small></p></div>`;
+
+  const { byMode, byCategory } = summary(all);
+  const modeMax = Math.max(1, ...Object.values(byMode).map(Math.abs));
+  $('#modes').innerHTML = Object.entries(byMode).map(([k, v]) => barRow(bi(...(MODE[k] ?? [k, k])), Math.abs(v), modeMax, `<span class="${v < 0 ? 'neg' : ''}">${rupees(v)}</span>`, '#7209b7')).join('') || `<p class="muted">—</p>`;
+  const exp = Object.entries(byCategory).filter(([, c]) => c.kind === 'expense').sort((a, b) => b[1].amount - a[1].amount);
+  $('#by-cat').innerHTML = exp.map(([k, c]) => barRow(esc(k), c.amount, exp[0][1].amount, rupees(c.amount), '#e5197a')).join('') || `<p class="muted">${bi('No expenses yet — add them in Accounts.', 'अजून खर्च नाही — हिशोब मध्ये जोडा.')}</p>`;
+  const kinds = Object.entries(KINDS).map(([k, v]) => [v, regs.filter((x) => x.kind === k && x.status !== 'rejected').length] as const);
+  const kMax = Math.max(1, ...kinds.map(([, n]) => n));
+  $('#by-kind').innerHTML = kinds.map(([v, n]) => barRow(bi(v.en, v.mr), n, kMax, String(n), '#0ba5ec')).join('');
+
+  const recent = [
+    ...pays.map((x) => ({ at: x.created_at as string, html: `${bi('Donation', 'देणगी')} · ${esc(flat(byId(x.user_id)))} <small>${esc(byId(x.user_id)?.full_name)}</small>`, right: `${rupees(x.amount)} ${pill(x.status)}` })),
+    ...regs.map((x) => ({ at: x.created_at as string, html: `${bi(KINDS[x.kind].en, KINDS[x.kind].mr)} · ${esc(x.participant)} <small>${esc(flat(byId(x.user_id)))}</small>`, right: pill(x.status) })),
+    ...ledger.map((x) => ({ at: x.created_at as string, html: `${x.kind === 'income' ? bi('Receipt', 'जमा') : bi('Expense', 'खर्च')} · ${esc(x.category)} <small>${esc(x.party)}</small>`, right: `<span class="${x.kind === 'expense' ? 'neg' : ''}">${x.kind === 'expense' ? '−' : ''}${rupees(x.amount)}</span>` })),
+    ...members.map((x) => ({ at: x.created_at as string, html: `${bi('Joined', 'नोंदणी')} · ${esc(x.full_name || x.email)} <small>${esc(flat(x))}</small>`, right: '' })),
+  ].filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
+  $('#recent').innerHTML = recent.map((x) => `<li><span>${x.html}<small>${day(x.at)}</small></span><span>${x.right}</span></li>`).join('') || `<li class="muted">—</li>`;
 }
 
 function renderPays() {
   const f = $<HTMLSelectElement>('#pay-filter').value;
   if (f === 'unpaid') {
     const paid = paidIds(), pend = new Set(pays.filter((x) => x.status === 'pending').map((x) => x.user_id));
-    const rows = members.filter((x) => !paid.has(x.id));
+    const q = qv('#pay-q'), rows = members.filter((x) => !paid.has(x.id) && has(q, flat(x), x.full_name, x.email, x.phone));
     $('#pay-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Phone', 'फोन')}</th><th></th></tr></thead><tbody>${rows.map((x) =>
       `<tr><td>${esc(flat(x))}</td><td>${esc(x.full_name || x.email)}</td><td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : ''}</td><td>${pend.has(x.id) ? pill('pending') : ''}</td></tr>`).join('')}</tbody>`;
   } else {
-    const rows = pays.filter((x) => !f || x.status === f);
+    const q = qv('#pay-q'), rows = pays.filter((x) => (!f || x.status === f) && has(q, flat(byId(x.user_id)), byId(x.user_id)?.full_name, byId(x.user_id)?.phone, x.utr, x.amount));
     $('#pay-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Amount', 'रक्कम')}</th><th>UTR</th><th>${bi('When', 'केव्हा')}</th><th>${bi('Status', 'स्थिती')}</th><th></th></tr></thead><tbody>${rows.map((x) => {
       const p = byId(x.user_id);
       return `<tr><td>${esc(flat(p))}</td><td>${esc(p?.full_name)}<br><small class="muted">${esc(p?.phone)}</small></td><td>${rupees(x.amount)}</td><td>${x.method === 'cash' ? bi('Cash', 'रोख') : esc(x.utr)}</td><td>${day(x.created_at)}</td><td>${pill(x.status)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</td>
@@ -82,6 +138,7 @@ function renderPays() {
   $<HTMLInputElement>('[name=amount]').value ||= String(Number(set.fee ?? 1100));
 }
 $('#pay-filter').addEventListener('change', renderPays);
+$('#pay-q').addEventListener('input', renderPays);
 $('#pay-table').addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pay]');
   if (!b) return;
@@ -107,7 +164,7 @@ $('#pay-csv').addEventListener('click', () => {
 
 function renderRegs() {
   const f = $<HTMLSelectElement>('#reg-filter').value;
-  const rows = regs.filter((x) => !f || x.kind === f);
+  const q = qv('#reg-q'), rows = regs.filter((x) => (!f || x.kind === f) && has(q, x.participant, x.details, flat(byId(x.user_id)), byId(x.user_id)?.full_name));
   $('#reg-table').innerHTML = `<thead><tr><th>${bi('Type', 'प्रकार')}</th><th>${bi('Participant', 'सहभागी')}</th><th>${bi('Details', 'तपशील')}</th><th>${bi('Flat / by', 'फ्लॅट / नोंदणी')}</th><th>${bi('Status', 'स्थिती')}</th><th></th></tr></thead><tbody>${rows.map((x) => {
     const p = byId(x.user_id);
     return `<tr><td>${bi(KINDS[x.kind].en, KINDS[x.kind].mr)}</td><td><b>${esc(x.participant)}</b></td><td>${esc(x.details)}</td><td>${esc(flat(p))}<br><small class="muted">${esc(p?.full_name)} ${esc(p?.phone)}</small></td><td>${pill(x.status)}</td>
@@ -115,6 +172,7 @@ function renderRegs() {
   }).join('') || `<tr><td colspan="6" class="muted">${bi('No sign-ups yet.', 'अजून नावनोंदणी नाही.')}</td></tr>`}</tbody>`;
 }
 $('#reg-filter').addEventListener('change', renderRegs);
+$('#reg-q').addEventListener('input', renderRegs);
 $('#reg-table').addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-reg]');
   if (!b) return;
@@ -190,15 +248,100 @@ $<HTMLInputElement>('#qr-file').addEventListener('change', async (e) => {
 
 function renderMembers() {
   const paid = paidIds();
-  $('#mem-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Contact', 'संपर्क')}</th><th>${bi('Donation', 'देणगी')}</th><th>${bi('Role', 'भूमिका')}</th></tr></thead><tbody>${members.map((m) =>
+  $('#mem-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Contact', 'संपर्क')}</th><th>${bi('Donation', 'देणगी')}</th><th>${bi('Role', 'भूमिका')}</th></tr></thead><tbody>${members.filter((m) => has(qv('#mem-q'), flat(m), m.full_name, m.email, m.phone)).map((m) =>
     `<tr><td>${esc(flat(m))}</td><td>${esc(m.full_name)}</td><td>${esc(m.phone)}<br><small class="muted">${esc(m.email)}</small></td><td>${paid.has(m.id) ? pill('verified') : '—'}</td>
      <td><button class="btn btn-sm" data-role="${m.role === 'admin' ? 'member' : 'admin'}" data-id="${m.id}">${m.role === 'admin' ? bi('Admin ✓ — remove', 'ॲडमिन ✓ — काढा') : bi('Make admin', 'ॲडमिन करा')}</button></td></tr>`).join('')}</tbody>`;
 }
+$('#mem-q').addEventListener('input', renderMembers);
 $('#mem-table').addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-role]');
   if (!b || !confirm('Change this member\'s role? / भूमिका बदलायची?')) return;
   const { error } = await sb.from('profiles').update({ role: b.dataset.role }).eq('id', b.dataset.id!);
   error ? sayErr(error) : refresh();
 });
+
+// ───────────── Accounts book ─────────────
+const vf = $<HTMLFormElement>('#voucher-form');
+const vEl = (n: string) => vf.elements.namedItem(n) as HTMLInputElement;
+const vKind = () => (vf.querySelector<HTMLInputElement>('[name=kind]:checked')!.value as 'income' | 'expense');
+const fillCats = () => { $('#v-cats').innerHTML = CATEGORIES[vKind()].filter((c) => c !== CATEGORIES.income[0]).map((c) => `<option value="${esc(c)}">`).join(''); };
+vf.querySelectorAll('[name=kind]').forEach((r) => r.addEventListener('change', fillCats));
+const resetVoucher = () => { setTimeout(() => { vEl('id').value = ''; vEl('on_date').value = istDate(new Date().toISOString()); $('#v-head').innerHTML = bi('New voucher', 'नवीन व्हाउचर'); fillCats(); }); };
+vf.addEventListener('reset', resetVoucher);
+resetVoucher();
+vf.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!ledgerReady) return say('Run docs/migrations/002-ledger.sql in Supabase first.', 'आधी Supabase मध्ये docs/migrations/002-ledger.sql चालवा.');
+  const fd = Object.fromEntries(new FormData(vf)) as Record<string, string>;
+  const row = { kind: fd.kind, on_date: fd.on_date, category: fd.category.trim(), party: fd.party.trim() || null, mode: fd.mode, amount: Number(fd.amount), ref: fd.ref.trim() || null, note: fd.note.trim() || null };
+  const { error } = fd.id ? await sb.from('ledger').update(row).eq('id', fd.id) : await sb.from('ledger').insert(row);
+  if (error) return sayErr(error);
+  vf.reset();
+  say('Voucher saved.', 'व्हाउचर जतन झाले.', true);
+  refresh();
+});
+
+const filt = () => ({ q: $<HTMLInputElement>('#f-q').value, from: $<HTMLInputElement>('#f-from').value, to: $<HTMLInputElement>('#f-to').value,
+  kind: $<HTMLSelectElement>('#f-kind').value, category: $<HTMLSelectElement>('#f-cat').value, mode: $<HTMLSelectElement>('#f-mode').value });
+['#f-q', '#f-from', '#f-to', '#f-kind', '#f-cat', '#f-mode'].forEach((id) => $(id).addEventListener('input', renderAccounts));
+$('#f-clear').addEventListener('click', () => { ['#f-q', '#f-from', '#f-to', '#f-kind', '#f-cat', '#f-mode'].forEach((id) => ($<HTMLInputElement>(id).value = '')); renderAccounts(); });
+const dmy = (d: string) => d.split('-').reverse().join('-');
+const money = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function renderAccounts() {
+  $('#ledger-missing').hidden = ledgerReady;
+  const all = entries(), b = book(all, filt()), { byMode, byCategory } = summary(all), whole = book(all, {});
+  $('#acc-sum').innerHTML = [
+    kpi('Receipts', 'एकूण जमा', rupees(whole.income), '', '#12b76a'), kpi('Payments', 'एकूण खर्च', rupees(whole.expense), '', '#e5197a'),
+    kpi('Closing balance', 'अंतिम शिल्लक', rupees(whole.closing), '', '#7209b7'),
+    kpi('Cash in hand', 'रोख शिल्लक', rupees(byMode.cash ?? 0), '', '#f79009'),
+    kpi('UPI + Bank', 'UPI + बँक', rupees((byMode.upi ?? 0) + (byMode.bank ?? 0) + (byMode.cheque ?? 0)), '', '#0ba5ec'),
+  ].join('');
+  const f = filt();
+  $('#book-table').innerHTML = `<thead><tr><th>${bi('Date', 'दिनांक')}</th><th>${bi('Particulars', 'तपशील')}</th><th>${bi('Mode / ref', 'पद्धत / संदर्भ')}</th><th class="num">${bi('Receipt (Cr)', 'जमा')}</th><th class="num">${bi('Payment (Dr)', 'खर्च')}</th><th class="num">${bi('Balance', 'शिल्लक')}</th><th></th></tr></thead><tbody>
+    ${f.from ? `<tr class="op"><td>${dmy(f.from)}</td><td colspan="4">${bi('Opening balance', 'आरंभीची शिल्लक')}</td><td class="num">${money(b.opening)}</td><td></td></tr>` : ''}
+    ${b.rows.map((e) => `<tr><td>${dmy(e.date)}</td><td><b>${esc(e.party || '—')}</b><br><small class="muted">${esc(e.category)}${e.note ? ' · ' + esc(e.note) : ''}</small></td>
+      <td>${esc(e.mode.toUpperCase())}<br><small class="muted">${esc(e.ref)}</small></td>
+      <td class="num cr">${e.kind === 'income' ? money(e.amount) : ''}</td><td class="num dr">${e.kind === 'expense' ? money(e.amount) : ''}</td>
+      <td class="num ${e.balance < 0 ? 'neg' : ''}">${money(e.balance)}</td>
+      <td>${e.auto ? `<span class="pill auto" title="From Donations">${bi('Donation', 'देणगी')}</span>` : `<button class="btn btn-sm" data-vedit="${e.id}">${bi('Edit', 'बदला')}</button><button class="btn btn-sm btn-danger" data-vdel="${e.id}">${bi('Delete', 'हटवा')}</button>`}</td></tr>`).join('')
+      || `<tr><td colspan="7" class="muted">${bi('No entries match.', 'काही नोंदी सापडल्या नाहीत.')}</td></tr>`}
+    <tr class="sum"><td colspan="3">${bi(`Total (${b.rows.length} entries)`, `एकूण (${b.rows.length} नोंदी)`)}</td><td class="num cr">${money(b.income)}</td><td class="num dr">${money(b.expense)}</td><td class="num">${money(b.closing)}</td><td>${bi('Closing', 'अंतिम')}</td></tr>
+  </tbody>`;
+  const heads = Object.entries(byCategory).sort((a, b) => a[1].kind.localeCompare(b[1].kind) || b[1].amount - a[1].amount);
+  $('#heads-table').innerHTML = `<thead><tr><th>${bi('Head', 'खाते')}</th><th>${bi('Type', 'प्रकार')}</th><th class="num">${bi('Entries', 'नोंदी')}</th><th class="num">${bi('Receipts', 'जमा')}</th><th class="num">${bi('Payments', 'खर्च')}</th></tr></thead><tbody>
+    ${heads.map(([k, c]) => `<tr><td><a href="#accounts" data-head="${esc(k)}">${esc(k)}</a></td><td>${c.kind === 'income' ? bi('Income', 'उत्पन्न') : bi('Expense', 'खर्च')}</td><td class="num">${c.count}</td><td class="num">${c.kind === 'income' ? money(c.amount) : ''}</td><td class="num">${c.kind === 'expense' ? money(c.amount) : ''}</td></tr>`).join('')}
+    <tr class="sum"><td colspan="3">${bi('Total', 'एकूण')}</td><td class="num">${money(whole.income)}</td><td class="num">${money(whole.expense)}</td></tr></tbody>`;
+}
+$('#heads-table').addEventListener('click', (e) => {
+  const h = (e.target as HTMLElement).closest<HTMLElement>('[data-head]')?.dataset.head;
+  if (!h) return;
+  e.preventDefault();
+  const sel = $<HTMLSelectElement>('#f-cat');
+  if (![...sel.options].some((o) => o.value === h)) sel.add(new Option(h, h));
+  sel.value = h; renderAccounts(); $('#book-table').scrollIntoView({ behavior: 'smooth' });
+});
+$('#book-table').addEventListener('click', async (e) => {
+  const t = e.target as HTMLElement, ed = t.closest<HTMLElement>('[data-vedit]')?.dataset.vedit, del = t.closest<HTMLElement>('[data-vdel]')?.dataset.vdel;
+  if (ed) {
+    const x = ledger.find((r) => String(r.id) === ed)!;
+    vf.querySelector<HTMLInputElement>(`[name=kind][value=${x.kind}]`)!.checked = true; fillCats();
+    for (const k of ['id', 'on_date', 'category', 'party', 'mode', 'amount', 'ref', 'note']) vEl(k).value = x[k] ?? '';
+    $('#v-head').innerHTML = bi(`Edit voucher #${x.id}`, `व्हाउचर #${x.id} बदला`);
+    vf.scrollIntoView({ behavior: 'smooth' });
+  }
+  if (del && confirm('Delete this voucher? / हे व्हाउचर हटवायचे?')) {
+    const { error } = await sb.from('ledger').delete().eq('id', del);
+    error ? sayErr(error) : refresh();
+  }
+});
+$('#book-csv').addEventListener('click', () => {
+  const b = book(entries(), filt());
+  download(`trilok-ledger-${istDate(new Date().toISOString())}.csv`, [['Date', 'Party', 'Head', 'Mode', 'Ref', 'Note', 'Receipt', 'Payment', 'Balance'],
+    ...(filt().from ? [[filt().from, 'Opening balance', '', '', '', '', '', '', b.opening]] : []),
+    ...b.rows.map((e) => [e.date, e.party, e.category, e.mode, e.ref, e.note, e.kind === 'income' ? e.amount : '', e.kind === 'expense' ? e.amount : '', e.balance]),
+    ['', 'Total', '', '', '', '', b.income, b.expense, b.closing]]);
+});
+$('#book-print').addEventListener('click', () => print());
 
 load();

@@ -2,103 +2,214 @@
 import Base from '../layouts/Base.astro';
 import T from '../components/T.astro';
 import { KINDS } from '../lib/util';
-const tabs = [
-  ['payments', 'Payments', 'देणगी'], ['regs', 'Sign-ups', 'नावनोंदणी'], ['items', 'Programme', 'कार्यक्रम'],
-  ['settings', 'Settings', 'सेटिंग्ज'], ['members', 'Members', 'सभासद'],
+import { CATEGORIES } from '../lib/ledger';
+// [key, en, mr, svg path] — simple 24px line icons
+const nav = [
+  ['dash', 'Dashboard', 'डॅशबोर्ड', 'M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z'],
+  ['payments', 'Donations', 'देणगी', 'M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
+  ['accounts', 'Accounts & Ledger', 'हिशोब व खातेवही', 'M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4zM8 9h8M8 13h8M8 17h5'],
+  ['regs', 'Sign-ups', 'नावनोंदणी', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6'],
+  ['items', 'Programme', 'कार्यक्रम', 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'],
+  ['members', 'Members', 'सभासद', 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'],
+  ['settings', 'Settings', 'सेटिंग्ज', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
 ];
+const allCats = [...CATEGORIES.income, ...CATEGORIES.expense];
 ---
-<Base title="Admin — Trilok Utsav" noindex band={{ en: 'Admin Panel', mr: 'ॲडमिन पॅनल', subEn: 'Payments · Sign-ups · Programme · Settings', subMr: 'देणगी · नावनोंदणी · कार्यक्रम · सेटिंग्ज' }}>
-  <div class="wrap section admin">
-    <p class="alert" id="alert" role="status" hidden></p>
+<Base title="Admin — Trilok Utsav" noindex>
+  <div class="shell">
     <section class="card center" data-view="denied" hidden>
+      <p class="alert" id="alert-denied" hidden></p>
       <h1><T en="Admins only" mr="फक्त ॲडमिनसाठी" /></h1>
       <p class="muted"><T en="Sign in with an admin Gmail account." mr="ॲडमिन Gmail खात्याने साइन इन करा." /></p>
       <button class="btn btn-primary" id="google" type="button"><T en="Sign in with Google" mr="Google ने साइन इन करा" /></button>
     </section>
 
-    <div data-view="app" hidden>
-      <div class="stats" id="stats"></div>
-      <div class="tabs" role="tablist">
-        {tabs.map(([k, en, mr], i) => <button type="button" role="tab" data-tab={k} aria-selected={i === 0 ? 'true' : 'false'}><T en={en} mr={mr} /></button>)}
+    <div class="app" data-view="app" hidden>
+      <aside class="side">
+        <div class="side-head"><b><T en="Admin" mr="ॲडमिन" /></b><small id="who"></small></div>
+        <nav role="tablist" aria-label="Admin sections">
+          {nav.map(([k, en, mr, d], i) => (
+            <button type="button" role="tab" data-tab={k} aria-selected={i === 0 ? 'true' : 'false'}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
+              <span class="lbl"><T en={en} mr={mr} /></span>
+              <span class="count" data-count={k} hidden></span>
+            </button>
+          ))}
+        </nav>
+        <button class="refresh" type="button" id="refresh"><T en="↻ Refresh" mr="↻ रिफ्रेश" /></button>
+      </aside>
+
+      <div class="main">
+        <header class="topbar">
+          <div><p class="eyebrow" id="crumb"></p><h1 id="page-title"></h1></div>
+          <small class="muted" id="updated"></small>
+        </header>
+        <p class="alert" id="alert" role="status" hidden></p>
+
+        <!-- Dashboard -->
+        <section data-panel="dash" class="grid-dash">
+          <div class="kpis" id="kpis"></div>
+          <div class="card span2">
+            <div class="ch"><h3><T en="Money in & out — last 14 days" mr="जमा व खर्च — मागील १४ दिवस" /></h3>
+              <span class="legend"><i class="in"></i><T en="In" mr="जमा" /> <i class="out"></i><T en="Out" mr="खर्च" /></span></div>
+            <div id="chart" class="chart"></div>
+          </div>
+          <div class="card">
+            <h3><T en="Flats paid" mr="फ्लॅट देणगी" /></h3>
+            <div id="goal"></div>
+            <h3 class="mt"><T en="Where the money is" mr="पैसे कुठे आहेत" /></h3>
+            <div id="modes" class="bars"></div>
+          </div>
+          <div class="card">
+            <h3><T en="Expenses by head" mr="खर्च — प्रकारानुसार" /></h3>
+            <div id="by-cat" class="bars"></div>
+          </div>
+          <div class="card">
+            <h3><T en="Sign-ups by type" mr="नावनोंदणी — प्रकारानुसार" /></h3>
+            <div id="by-kind" class="bars"></div>
+          </div>
+          <div class="card">
+            <h3><T en="Recent activity" mr="अलीकडील नोंदी" /></h3>
+            <ul id="recent" class="recent"></ul>
+          </div>
+        </section>
+
+        <!-- Donations -->
+        <section data-panel="payments" class="card" hidden>
+          <div class="bar">
+            <input type="search" id="pay-q" placeholder="Search name, flat, UTR / शोधा" />
+            <select id="pay-filter"><option value="">All / सर्व</option><option value="pending" selected>To check / तपासणी बाकी</option><option value="verified">Paid / भरले</option><option value="rejected">Rejected / नाकारले</option><option value="unpaid">Not paid / न भरलेले</option></select>
+            <button class="btn btn-sm" id="pay-csv" type="button"><T en="Export CSV" mr="CSV डाउनलोड" /></button>
+          </div>
+          <div class="table-wrap"><table id="pay-table"></table></div>
+          <form class="form inline" id="cash-form">
+            <h3><T en="Record a cash donation" mr="रोख देणगी नोंदवा" /></h3>
+            <div class="row2">
+              <label><T en="Member" mr="सभासद" /><select name="user_id" required id="cash-member"></select></label>
+              <label><T en="Amount (₹)" mr="रक्कम (₹)" /><input name="amount" type="number" min="1" step="1" required /></label>
+            </div>
+            <button class="btn btn-primary"><T en="Save cash donation" mr="रोख देणगी जतन करा" /></button>
+          </form>
+        </section>
+
+        <!-- Accounts -->
+        <section data-panel="accounts" class="acc" hidden>
+          <p class="alert" id="ledger-missing" hidden><T en="Accounts book is not set up yet: run docs/migrations/002-ledger.sql in Supabase → SQL Editor. Donations still show below." mr="हिशोब वही अजून तयार नाही: Supabase → SQL Editor मध्ये docs/migrations/002-ledger.sql चालवा. देणग्या खाली दिसत आहेत." /></p>
+          <div class="kpis" id="acc-sum"></div>
+
+          <form class="card form" id="voucher-form">
+            <div class="ch">
+              <h3 id="v-head"><T en="New voucher" mr="नवीन व्हाउचर" /></h3>
+              <div class="seg" role="radiogroup">
+                <label><input type="radio" name="kind" value="income" /><span><T en="Receipt (In)" mr="जमा पावती" /></span></label>
+                <label><input type="radio" name="kind" value="expense" checked /><span><T en="Payment (Out)" mr="खर्च" /></span></label>
+              </div>
+            </div>
+            <input type="hidden" name="id" />
+            <div class="row4">
+              <label><T en="Date" mr="दिनांक" /><input name="on_date" type="date" required /></label>
+              <label><T en="Head / category" mr="खाते / प्रकार" /><input name="category" list="v-cats" required maxlength="60" /></label>
+              <label><T en="Amount (₹)" mr="रक्कम (₹)" /><input name="amount" type="number" min="1" step="0.01" required /></label>
+              <label><T en="Mode" mr="पद्धत" /><select name="mode"><option value="cash">Cash / रोख</option><option value="upi">UPI</option><option value="bank">Bank / बँक</option><option value="cheque">Cheque / चेक</option></select></label>
+            </div>
+            <datalist id="v-cats"></datalist>
+            <div class="row4">
+              <label class="w2"><T en="Received from / paid to" mr="कोणाकडून / कोणाला" /><input name="party" maxlength="120" /></label>
+              <label><T en="Bill / ref no." mr="बिल / संदर्भ क्र." /><input name="ref" maxlength="60" /></label>
+              <label><T en="Note" mr="टीप" /><input name="note" maxlength="300" /></label>
+            </div>
+            <div class="bar"><button class="btn btn-primary"><T en="Save voucher" mr="व्हाउचर जतन करा" /></button><button class="btn" type="reset"><T en="Clear" mr="रद्द" /></button></div>
+          </form>
+
+          <div class="card">
+            <div class="ch"><h3><T en="Day book / ledger" mr="रोजकीर्द / खातेवही" /></h3>
+              <div class="bar tight"><button class="btn btn-sm" id="book-csv" type="button"><T en="Export CSV" mr="CSV डाउनलोड" /></button><button class="btn btn-sm" id="book-print" type="button"><T en="Print" mr="प्रिंट" /></button></div></div>
+            <div class="filters">
+              <input type="search" id="f-q" placeholder="Search party, head, ref, amount / शोधा" />
+              <label><T en="From" mr="पासून" /><input type="date" id="f-from" /></label>
+              <label><T en="To" mr="पर्यंत" /><input type="date" id="f-to" /></label>
+              <select id="f-kind"><option value="">In & out / सर्व</option><option value="income">Receipts / जमा</option><option value="expense">Payments / खर्च</option></select>
+              <select id="f-cat"><option value="">All heads / सर्व खाती</option>{allCats.map((c) => <option>{c}</option>)}</select>
+              <select id="f-mode"><option value="">All modes / सर्व</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option><option value="cheque">Cheque</option></select>
+              <button class="btn btn-sm" type="button" id="f-clear"><T en="Clear" mr="रद्द" /></button>
+            </div>
+            <div class="table-wrap"><table id="book-table" class="book"></table></div>
+          </div>
+
+          <div class="card">
+            <h3><T en="Head-wise summary (trial balance)" mr="खातेनिहाय सारांश" /></h3>
+            <div class="table-wrap"><table id="heads-table"></table></div>
+          </div>
+        </section>
+
+        <!-- Sign-ups -->
+        <section data-panel="regs" class="card" hidden>
+          <div class="bar">
+            <input type="search" id="reg-q" placeholder="Search name, flat / शोधा" />
+            <select id="reg-filter"><option value="">All / सर्व</option>{Object.entries(KINDS).map(([k, v]) => <option value={k}>{v.en} / {v.mr}</option>)}</select>
+            <button class="btn btn-sm" id="reg-csv" type="button"><T en="Export CSV" mr="CSV डाउनलोड" /></button>
+          </div>
+          <div class="table-wrap"><table id="reg-table"></table></div>
+        </section>
+
+        <!-- Programme -->
+        <section data-panel="items" class="card" hidden>
+          <p class="muted"><T en="Everything on the home page: schedule with timings, games, rules and notices. Write each in English and Marathi." mr="होम पेजवरील सर्व: वेळेसह कार्यक्रम, खेळ, नियम व सूचना. प्रत्येक इंग्रजी व मराठीत लिहा." /></p>
+          <div id="item-list"></div>
+          <form class="form" id="item-form">
+            <h3 id="item-head"><T en="Add item" mr="नवीन जोडा" /></h3>
+            <input type="hidden" name="id" />
+            <div class="row2">
+              <label><T en="Type" mr="प्रकार" /><select name="kind"><option value="schedule">Schedule / कार्यक्रम</option><option value="game">Game / खेळ</option><option value="rule">Rule / नियम</option><option value="notice">Notice / सूचना</option></select></label>
+              <label><T en="Time (optional)" mr="वेळ (ऐच्छिक)" /><input name="at_time" maxlength="30" placeholder="7:30 AM" /></label>
+              <label><T en="Order" mr="क्रम" /><input name="sort" type="number" value="0" /></label>
+            </div>
+            <div class="row2">
+              <label>Title (English)<input name="title_en" required maxlength="200" /></label>
+              <label>शीर्षक (मराठी)<input name="title_mr" required maxlength="200" lang="mr" /></label>
+            </div>
+            <div class="row2">
+              <label>Details (English)<textarea name="body_en" maxlength="2000"></textarea></label>
+              <label>तपशील (मराठी)<textarea name="body_mr" maxlength="2000" lang="mr"></textarea></label>
+            </div>
+            <div class="bar"><button class="btn btn-primary"><T en="Save" mr="जतन करा" /></button><button class="btn" type="reset" id="item-cancel"><T en="Clear" mr="रद्द" /></button></div>
+          </form>
+        </section>
+
+        <!-- Members -->
+        <section data-panel="members" class="card" hidden>
+          <div class="bar"><input type="search" id="mem-q" placeholder="Search name, flat, phone / शोधा" /></div>
+          <div class="table-wrap"><table id="mem-table"></table></div>
+        </section>
+
+        <!-- Settings -->
+        <section data-panel="settings" class="card" hidden>
+          <form class="form" id="set-form">
+            <div class="row2">
+              <label><T en="Programme date & time" mr="कार्यक्रम दिनांक व वेळ" /><input name="event_at" type="datetime-local" required /></label>
+              <label><T en="Last date for names" mr="नावनोंदणी अंतिम तारीख" /><input name="reg_deadline" type="date" required /></label>
+              <label><T en="Donation per flat (₹)" mr="प्रति फ्लॅट देणगी (₹)" /><input name="fee" type="number" min="0" step="1" required /></label>
+            </div>
+            <div class="row2">
+              <label><T en="UPI ID (optional, for the 'Open UPI app' button)" mr="UPI आयडी (ऐच्छिक)" /><input name="upi_vpa" placeholder="society@okaxis" /></label>
+              <label><T en="Payee name" mr="प्राप्तकर्त्याचे नाव" /><input name="payee_name" required /></label>
+            </div>
+            <div class="row2">
+              <label>Venue (English)<input name="venue_en" required /></label>
+              <label>स्थळ (मराठी)<input name="venue_mr" required /></label>
+            </div>
+            <div class="row2">
+              <label>Theme line (English)<input name="theme_en" required /></label>
+              <label>थीम ओळ (मराठी)<input name="theme_mr" required /></label>
+            </div>
+            <label><T en="Committee contact (shown on home page)" mr="समिती संपर्क (होम पेजवर दिसेल)" /><input name="contact" placeholder="Name 98XXXXXXXX, Name 97XXXXXXXX" /></label>
+            <button class="btn btn-primary"><T en="Save settings" mr="सेटिंग्ज जतन करा" /></button>
+          </form>
+          <hr />
+          <h3><T en="Payment QR / scanner image" mr="पेमेंट QR / स्कॅनर फोटो" /></h3>
+          <div class="qr-row"><img id="qr" alt="Current QR" width="160" height="160" hidden /><label><T en="Upload new image" mr="नवीन फोटो अपलोड करा" /><input type="file" accept="image/*" id="qr-file" /></label></div>
+        </section>
       </div>
-
-      <section data-panel="payments" class="card">
-        <div class="bar">
-          <select id="pay-filter"><option value="">All / सर्व</option><option value="pending" selected>To check / तपासणी बाकी</option><option value="verified">Paid / भरले</option><option value="rejected">Rejected / नाकारले</option><option value="unpaid">Not paid / न भरलेले</option></select>
-          <button class="btn btn-sm" id="pay-csv" type="button"><T en="Download Excel (CSV)" mr="Excel (CSV) डाउनलोड" /></button>
-        </div>
-        <div class="table-wrap"><table id="pay-table"></table></div>
-        <form class="form inline" id="cash-form">
-          <h3><T en="Record a cash payment" mr="रोख देणगी नोंदवा" /></h3>
-          <div class="row2">
-            <label><T en="Member" mr="सभासद" /><select name="user_id" required id="cash-member"></select></label>
-            <label><T en="Amount (₹)" mr="रक्कम (₹)" /><input name="amount" type="number" min="0" step="1" required /></label>
-          </div>
-          <button class="btn btn-primary"><T en="Save cash payment" mr="रोख देणगी जतन करा" /></button>
-        </form>
-      </section>
-
-      <section data-panel="regs" class="card" hidden>
-        <div class="bar">
-          <select id="reg-filter"><option value="">All / सर्व</option>{Object.entries(KINDS).map(([k, v]) => <option value={k}>{v.en} / {v.mr}</option>)}</select>
-          <button class="btn btn-sm" id="reg-csv" type="button"><T en="Download Excel (CSV)" mr="Excel (CSV) डाउनलोड" /></button>
-        </div>
-        <div class="table-wrap"><table id="reg-table"></table></div>
-      </section>
-
-      <section data-panel="items" class="card" hidden>
-        <p class="muted"><T en="Everything on the home page: schedule with timings, games, rules and notices. Write each in English and Marathi." mr="होम पेजवरील सर्व: वेळेसह कार्यक्रम, खेळ, नियम व सूचना. प्रत्येक इंग्रजी व मराठीत लिहा." /></p>
-        <div id="item-list"></div>
-        <form class="form" id="item-form">
-          <h3 id="item-head"><T en="Add item" mr="नवीन जोडा" /></h3>
-          <input type="hidden" name="id" />
-          <div class="row2">
-            <label><T en="Type" mr="प्रकार" /><select name="kind"><option value="schedule">Schedule / कार्यक्रम</option><option value="game">Game / खेळ</option><option value="rule">Rule / नियम</option><option value="notice">Notice / सूचना</option></select></label>
-            <label><T en="Time (optional)" mr="वेळ (ऐच्छिक)" /><input name="at_time" maxlength="30" placeholder="7:30 AM" /></label>
-            <label><T en="Order" mr="क्रम" /><input name="sort" type="number" value="0" /></label>
-          </div>
-          <div class="row2">
-            <label>Title (English)<input name="title_en" required maxlength="200" /></label>
-            <label>शीर्षक (मराठी)<input name="title_mr" required maxlength="200" lang="mr" /></label>
-          </div>
-          <div class="row2">
-            <label>Details (English)<textarea name="body_en" maxlength="2000"></textarea></label>
-            <label>तपशील (मराठी)<textarea name="body_mr" maxlength="2000" lang="mr"></textarea></label>
-          </div>
-          <div class="bar"><button class="btn btn-primary"><T en="Save" mr="जतन करा" /></button><button class="btn" type="reset" id="item-cancel"><T en="Clear" mr="रद्द" /></button></div>
-        </form>
-      </section>
-
-      <section data-panel="settings" class="card" hidden>
-        <form class="form" id="set-form">
-          <div class="row2">
-            <label><T en="Programme date & time" mr="कार्यक्रम दिनांक व वेळ" /><input name="event_at" type="datetime-local" required /></label>
-            <label><T en="Last date for names" mr="नावनोंदणी अंतिम तारीख" /><input name="reg_deadline" type="date" required /></label>
-            <label><T en="Donation per flat (₹)" mr="प्रति फ्लॅट देणगी (₹)" /><input name="fee" type="number" min="0" step="1" required /></label>
-          </div>
-          <div class="row2">
-            <label><T en="UPI ID (optional, for the 'Open UPI app' button)" mr="UPI आयडी (ऐच्छिक)" /><input name="upi_vpa" placeholder="society@okaxis" /></label>
-            <label><T en="Payee name" mr="प्राप्तकर्त्याचे नाव" /><input name="payee_name" required /></label>
-          </div>
-          <div class="row2">
-            <label>Venue (English)<input name="venue_en" required /></label>
-            <label>स्थळ (मराठी)<input name="venue_mr" required /></label>
-          </div>
-          <div class="row2">
-            <label>Theme line (English)<input name="theme_en" required /></label>
-            <label>थीम ओळ (मराठी)<input name="theme_mr" required /></label>
-          </div>
-          <label><T en="Committee contact (shown on home page)" mr="समिती संपर्क (होम पेजवर दिसेल)" /><input name="contact" placeholder="Name 98XXXXXXXX, Name 97XXXXXXXX" /></label>
-          <button class="btn btn-primary"><T en="Save settings" mr="सेटिंग्ज जतन करा" /></button>
-        </form>
-        <hr />
-        <h3><T en="Payment QR / scanner image" mr="पेमेंट QR / स्कॅनर फोटो" /></h3>
-        <div class="qr-row"><img id="qr" alt="Current QR" width="160" height="160" hidden /><label><T en="Upload new image" mr="नवीन फोटो अपलोड करा" /><input type="file" accept="image/*" id="qr-file" /></label></div>
-      </section>
-
-      <section data-panel="members" class="card" hidden>
-        <div class="table-wrap"><table id="mem-table"></table></div>
-      </section>
     </div>
   </div>
 </Base>
@@ -106,23 +217,122 @@ const tabs = [
 <script src="../scripts/admin.ts"></script>
 
 <style>
-  .admin { display: grid; gap: 1rem; }
-  .admin [data-view='app'] { display: grid; gap: 1rem; }
-  .center { text-align: center; padding: 2.5rem 1.5rem; }
-  .tabs { display: flex; gap: .4rem; flex-wrap: wrap; }
-  .tabs button { min-height: 42px; padding: .4rem 1rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: 700 .9rem var(--font); cursor: pointer; color: var(--text); }
-  .tabs button[aria-selected='true'] { background: var(--grad); color: #fff; border-color: transparent; }
+  .shell { width: min(1440px, 100%); margin: 0 auto; padding: 1.2rem clamp(.8rem, 2vw, 1.5rem) 2rem; }
+  .center { text-align: center; padding: 2.5rem 1.5rem; max-width: 520px; margin: 2rem auto; }
+  .app { display: grid; grid-template-columns: 250px 1fr; gap: 1.4rem; align-items: start; }
+  .app[hidden] { display: none; }
+
+  /* sidebar */
+  .side { position: sticky; top: 84px; background: var(--grad-royal); color: #fff; border-radius: 22px; padding: 1.1rem .8rem; box-shadow: var(--shadow-lg); display: grid; gap: .8rem; }
+  .side-head { padding: .2rem .6rem .7rem; border-bottom: 1px solid #ffffff2e; }
+  .side-head b { display: block; font-size: 1.15rem; }
+  .side-head small { opacity: .75; font-size: .78rem; word-break: break-all; }
+  .side nav { display: grid; gap: .25rem; }
+  .side nav button { display: flex; align-items: center; gap: .7rem; width: 100%; padding: .7rem .75rem; border: 0; border-radius: 14px; background: transparent; color: #ffffffd9; font: 650 .93rem var(--font); cursor: pointer; text-align: left; transition: background .15s; }
+  .side nav button:hover { background: #ffffff1a; color: #fff; }
+  .side nav button[aria-selected='true'] { background: #fff; color: var(--brand-2); box-shadow: 0 6px 18px #0003; }
+  .side svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .lbl { flex: 1; white-space: nowrap; }
+  .count { min-width: 1.5rem; padding: .05rem .45rem; border-radius: 999px; background: var(--brand); color: #fff; font-size: .75rem; text-align: center; }
+  .refresh { border: 1px solid #ffffff40; background: transparent; color: #fff; border-radius: 12px; padding: .55rem; font: 650 .85rem var(--font); cursor: pointer; }
+  .refresh:hover { background: #ffffff1a; }
+
+  .main { display: grid; gap: 1.1rem; min-width: 0; }
+  .topbar { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
+  .topbar h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.2; }
+  .topbar .eyebrow { margin: 0; }
+
+  /* dashboard */
+  .grid-dash { display: grid; gap: 1.1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid-dash[hidden] { display: none; }
+  .grid-dash > .kpis { grid-column: 1 / -1; }
+  .span2 { grid-column: span 2; }
+  .kpis { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .kpis :global(.kpi) { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1rem 1.1rem; position: relative; overflow: hidden; box-shadow: var(--shadow); }
+  .kpis :global(.kpi::before) { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--c, var(--grad)); }
+  .kpis :global(.kpi small) { display: block; color: var(--muted); font-weight: 650; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  .kpis :global(.kpi b) { display: block; font-size: 1.55rem; line-height: 1.3; margin-top: .15rem; font-variant-numeric: tabular-nums; }
+  .kpis :global(.kpi em) { font-style: normal; font-size: .8rem; color: var(--muted); }
+  .card h3 { margin: 0 0 .8rem; font-size: 1.02rem; }
+  .mt { margin-top: 1.3rem !important; }
+  .ch { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; margin-bottom: .6rem; }
+  .ch h3 { margin: 0; }
+  .legend { font-size: .82rem; color: var(--muted); display: flex; align-items: center; gap: .35rem; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-left: .4rem; }
+  .legend .in, :global(.chart .in) { background: #12b76a; fill: #12b76a; }
+  .legend .out, :global(.chart .out) { background: #e5197a; fill: #e5197a; }
+  .chart :global(svg) { width: 100%; height: 220px; display: block; }
+  .chart :global(text) { font: 10px var(--font); fill: var(--muted); }
+  .chart :global(line) { stroke: var(--line); }
+  .bars :global(.b) { display: grid; grid-template-columns: 1fr auto; gap: .15rem .6rem; margin-bottom: .7rem; font-size: .88rem; }
+  .bars :global(.b span) { font-weight: 650; }
+  .bars :global(.b i) { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: #f6e8f0; overflow: hidden; }
+  .bars :global(.b i::after) { content: ''; display: block; height: 100%; width: var(--w); background: var(--c, var(--grad)); border-radius: inherit; }
+  :global(#goal .ring) { display: flex; align-items: center; gap: 1rem; }
+  :global(#goal .ring div) { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--brand) calc(var(--p) * 1%), #f6e8f0 0); }
+  :global(#goal .ring div b) { width: 70px; height: 70px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 1.05rem; }
+  .recent { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+  .recent :global(li) { display: flex; justify-content: space-between; gap: .6rem; padding: .5rem 0; border-bottom: 1px dashed var(--line); font-size: .88rem; }
+  .recent :global(li:last-child) { border: 0; }
+  .recent :global(small) { color: var(--muted); display: block; }
+
+  /* tables, forms */
   .bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .8rem; }
-  .bar select { width: auto; }
-  .stats { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-  .stats :global(div) { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem; }
-  .stats :global(b) { display: block; font-size: 1.5rem; color: var(--brand-2); }
+  .bar.tight { margin: 0; }
+  .bar select, .bar input[type='search'] { width: auto; }
+  .bar input[type='search'] { flex: 1 1 220px; }
   .inline { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
   td :global(.btn) { margin: .1rem; }
+  .row4 { display: grid; gap: .8rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .row4 .w2 { grid-column: span 2; }
+  .seg { display: inline-flex; background: #f6e8f0; border-radius: 999px; padding: 4px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span { display: block; padding: .4rem 1rem; border-radius: 999px; font-weight: 700; font-size: .88rem; cursor: pointer; color: var(--muted); }
+  .seg input:checked + span { background: #fff; color: var(--text); box-shadow: 0 2px 8px #0001; }
+  .seg input[value='income']:checked + span { color: #067647; }
+  .seg input[value='expense']:checked + span { color: var(--brand); }
+  .seg input:focus-visible + span { outline: 2px solid var(--brand); }
+  .acc { display: grid; gap: 1.1rem; }
+  .acc[hidden] { display: none; }
+  .filters { display: grid; gap: .6rem; grid-template-columns: 2fr repeat(5, minmax(0, 1fr)) auto; align-items: end; margin-bottom: .8rem; }
+  .filters label { font-size: .78rem; color: var(--muted); font-weight: 650; }
+  .filters input, .filters select { padding: .5rem .6rem; font-size: .88rem; }
+  .book :global(td.num), .book :global(th.num), :global(#heads-table .num) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .book :global(td:first-child) { white-space: nowrap; }
+  .book :global(.cr) { color: #067647; }
+  .book :global(.dr) { color: var(--brand); }
+  .book :global(tr.sum td) { font-weight: 800; background: #fff7f0; }
+  .book :global(tr.op td) { font-style: italic; color: var(--muted); }
+  .book :global(.auto) { font-size: .72rem; }
+  :global(.neg) { color: var(--bad); }
   #item-list :global(.it) { display: flex; gap: .8rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   #item-list :global(.it div) { flex: 1 1 260px; }
   #item-list :global(h4) { margin: 1rem 0 .2rem; color: var(--brand); }
   .qr-row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
   #qr { border-radius: 10px; border: 1px solid var(--line); object-fit: contain; }
   hr { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
+
+  @media (max-width: 1100px) {
+    .grid-dash { grid-template-columns: 1fr 1fr; }
+    .filters { grid-template-columns: 1fr 1fr 1fr; }
+    .filters input[type='search'] { grid-column: 1 / -1; }
+  }
+  @media (max-width: 899px) {
+    .app { grid-template-columns: 1fr; }
+    .side { position: static; padding: .5rem; border-radius: 16px; }
+    .side-head, .refresh { display: none; }
+    .side nav { display: flex; overflow-x: auto; scrollbar-width: none; }
+    .side nav button { width: auto; flex: none; padding: .55rem .8rem; }
+    .grid-dash { grid-template-columns: 1fr; }
+    .span2 { grid-column: auto; }
+    .row4 { grid-template-columns: 1fr 1fr; }
+    .kpis { grid-template-columns: 1fr 1fr; gap: .6rem; }
+    .kpis :global(.kpi b) { font-size: 1.25rem; }
+    .filters { grid-template-columns: 1fr 1fr; }
+  }
+  @media print {
+    :global(.top), :global(.tabbar), :global(.foot), .side, .topbar, #voucher-form, .filters, .bar, #acc-sum, #ledger-missing { display: none !important; }
+    .app { display: block; }
+    .card { box-shadow: none; border: 0; }
+  }
 </style>

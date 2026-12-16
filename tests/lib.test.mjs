@@ -10,5 +10,34 @@ assert.equal(normalizeUtr(' 4123 5678 9012 '), '412356789012');
 assert.equal(normalizeUtr('ab'), null);
 assert.equal(upiLink('x@okaxis', 'Trilok Heights', 1100, 'A-702'), 'upi://pay?pa=x%40okaxis&pn=Trilok%20Heights&am=1100.00&cu=INR&tn=A-702');
 assert.equal(rupees(1100), '₹1,100');
+assert.equal(rupees(-2600), '−₹2,600');
 assert.equal(toCsv([['=1+1', '+919876543210', 'a,b']]), '﻿\'=1+1,+919876543210,"a,b"');
 console.log('lib: all passed');
+
+// accounts book
+import { fromLedger, fromPayments, book, summary, perDay, istDate, DONATION } from '../src/lib/ledger.ts';
+const L = fromLedger([
+  { id: 1, on_date: '2027-01-05', kind: 'expense', category: 'Decoration', party: 'Shree Decorators', mode: 'cash', amount: '4500', ref: 'B-12', note: null },
+  { id: 2, on_date: '2027-01-12', kind: 'income', category: 'Sponsorship', party: 'Patil Jewellers', mode: 'bank', amount: '10000', ref: null, note: 'banner' },
+]);
+const P = fromPayments([
+  { id: 7, user_id: 'u1', status: 'verified', method: 'upi', amount: '1100', utr: 'AB123456', verified_at: '2027-01-03T20:00:00Z' }, // 4 Jan IST
+  { id: 8, user_id: 'u2', status: 'pending', method: 'upi', amount: '1100', utr: 'CD123456', created_at: '2027-01-03T10:00:00Z' },
+], (id) => `A-${id}`);
+assert.equal(istDate('2027-01-03T20:00:00Z'), '2027-01-04');
+assert.equal(P.length, 1); assert.equal(P[0].category, DONATION); assert.equal(P[0].date, '2027-01-04');
+const all = [...L, ...P];
+let b = book(all, {});
+assert.deepEqual(b.rows.map((r) => r.balance), [1100, -3400, 6600]);
+assert.equal(b.closing, 6600);
+b = book(all, { from: '2027-01-05' });              // opening carries the 4 Jan donation
+assert.equal(b.opening, 1100); assert.equal(b.rows.length, 2); assert.equal(b.closing, 6600);
+b = book(all, { q: 'patil' });
+assert.equal(b.rows.length, 1); assert.equal(b.income, 10000);
+b = book(all, { kind: 'expense', to: '2027-01-10' });
+assert.equal(b.expense, 4500); assert.equal(b.closing, -4500);
+const s = summary(all);
+assert.equal(s.byMode.cash, -4500); assert.equal(s.byMode.bank, 10000); assert.equal(s.byMode.upi, 1100);
+assert.equal(s.byCategory.Decoration.amount, 4500);
+assert.deepEqual(perDay(all, 'income', '2027-01-05', 3).map((d) => d.amount), [0, 1100, 0]);
+console.log('ledger: all passed');

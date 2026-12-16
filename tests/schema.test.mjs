@@ -52,5 +52,13 @@ ok((await one(`select role from profiles where email='pre@gmail.com'`)).role ===
 await db.exec(`insert into auth.users(id,email) values ('00000000-0000-0000-0000-000000000004','late@gmail.com'); insert into admin_emails values ('late@gmail.com')`);
 ok((await one(`select role from profiles where email='late@gmail.com'`)).role === 'admin', 'listing an existing member promotes them');
 
+// accounts book: amount must be positive, kind/mode checked; migration file runs again cleanly
+await db.exec(`insert into ledger(kind, category, party, mode, amount) values ('expense','Decoration','Shree Decorators','cash',4500)`);
+await expectErr(`insert into ledger(kind, category, amount) values ('expense','X',0)`, 'ledger_amount_check');
+await expectErr(`insert into ledger(kind, category, mode, amount) values ('income','X','card',10)`, 'ledger_mode_check');
+await db.exec(readFileSync(new URL('../docs/migrations/002-ledger.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../docs/migrations/001-admin-emails.sql', import.meta.url), 'utf8'));
+ok((await one(`select count(*)::int n from ledger`)).n === 1, 'ledger keeps its rows after re-running migrations');
+
 console.log(fails ? `${fails} failed` : 'schema: all passed');
 process.exit(fails ? 1 : 0);

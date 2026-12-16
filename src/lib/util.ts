@@ -27,7 +27,7 @@ export function upiLink(vpa: string, name: string, amount: number, note: string)
 
 /** ₹1,100 in English digits or ₹१,१०० in Marathi digits. */
 export const rupees = (n: number, lang: 'en' | 'mr' = 'en') =>
-  `₹${Number(n).toLocaleString(lang === 'mr' ? 'mr-IN-u-nu-deva' : 'en-IN', { maximumFractionDigits: 0 })}`;
+  `${n < 0 ? '−' : ''}₹${Math.abs(Number(n)).toLocaleString(lang === 'mr' ? 'mr-IN-u-nu-deva' : 'en-IN', { maximumFractionDigits: 0 })}`;
 
 /** CSV that opens cleanly in Excel. Text starting with = + - @ is prefixed so it can't run as a formula. */
 export function toCsv(rows: (string | number | null | undefined)[][]): string {
