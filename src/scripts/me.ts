@@ -1,0 +1,123 @@
+// Member page: own profile, own donation payment, own sign-ups. RLS limits every query to this user's rows.
+import { sb, configured, signIn } from '../lib/supabase';
+import { bi, esc, normalizePhone, normalizeUtr, upiLink, rupees, KINDS, STATUS } from '../lib/util';
+
+type Row = Record<string, any>;
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const mr = () => document.documentElement.classList.contains('mr');
+const say = (en: string, m = en, good = false) => { const a = $('#alert'); a.innerHTML = bi(en, m); a.className = good ? 'alert ok' : 'alert'; a.hidden = false; a.scrollIntoView({ block: 'nearest' }); };
+const sayErr = (e: { message: string }) => say(e.message, e.message);
+const show = (v: string) => document.querySelectorAll<HTMLElement>('[data-view]').forEach((el) => (el.hidden = el.dataset.view !== v));
+const pill = (s: string) => `<span class="pill ${s}">${bi(...(STATUS[s] ?? [s, s]))}</span>`;
+
+let uid = '';
+let set: Row = {};
+let me: Row = {};
+
+$('#google').addEventListener('click', () => signIn('/me/').then(({ error }) => error && sayErr(error)));
+$('#signout').addEventListener('click', async () => { await sb.auth.signOut(); localStorage.removeItem('admin'); location.href = '/'; });
+
+const hint = () => { const k = KINDS[$<HTMLSelectElement>('[name=kind]').value]; $('#hint').innerHTML = bi(`Details: ${k.hintEn}`, `तपशील: ${k.hintMr}`); };
+$('[name=kind]').addEventListener('change', hint);
+hint();
+
+async function load() {
+  if (!configured) return show('setup');
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return show('signin');
+  uid = session.user.id;
+  const [p, s] = await Promise.all([sb.from('profiles').select('*').eq('id', uid).single(), sb.from('settings').select('*').single()]);
+  if (p.error || s.error) { show('app'); return sayErr((p.error || s.error)!); }
+  me = p.data; set = s.data;
+  try { localStorage.setItem('admin', me.role === 'admin' ? '1' : '0'); } catch {}
+  if (me.role === 'admin') document.querySelector<HTMLElement>('[data-admin-link]')!.hidden = false;
+
+  $('#hi-name').textContent = me.full_name || session.user.email!;
+  $('#email').textContent = me.email;
+  const f = $<HTMLFormElement>('#profile-form');
+  for (const k of ['full_name', 'wing', 'flat_no']) (f.elements.namedItem(k) as HTMLInputElement).value = me[k] ?? '';
+  (f.elements.namedItem('phone') as HTMLInputElement).value = (me.phone ?? '').replace(/^\+91/, '');
+  $('#fee').innerHTML = bi(rupees(set.fee), rupees(set.fee, 'mr'));
+  const dl = new Date(`${set.reg_deadline}T00:00:00+05:30`);
+  $('#deadline').innerHTML = bi(dl.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }), dl.toLocaleDateString('mr-IN', { day: 'numeric', month: 'long', year: 'numeric' }));
+  const closed = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' }) > set.reg_deadline;
+  $('#reg-form').hidden = closed; $('#closed').hidden = !closed;
+  show('app');
+  await Promise.all([loadPay(), loadRegs()]);
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+}
+
+const profileDone = () => !!(me.full_name && me.phone && me.flat_no);
+
+async function loadPay() {
+  const { data, error } = await sb.from('payments').select('*').order('id', { ascending: false });
+  if (error) return sayErr(error);
+  const live = data.find((x) => x.status !== 'rejected');
+  const rej = data.find((x) => x.status === 'rejected');
+  $('#pay-status').innerHTML = live
+    ? `<p>${pill(live.status)} ${bi(rupees(live.amount), rupees(live.amount, 'mr'))} · ${live.method === 'cash' ? bi('Cash', 'रोख') : `UTR ${esc(live.utr)}`}</p>
+       ${live.status === 'pending' ? `<p class="muted">${bi('The committee will check and confirm your payment.', 'समिती तुमचे पेमेंट तपासून निश्चित करेल.')}</p>` : `<p>${bi('Thank you for your contribution! 🙏', 'आपल्या देणगीबद्दल धन्यवाद! 🙏')}</p>`}`
+    : rej ? `<p class="alert">${bi('Your last payment was not accepted.', 'तुमचे मागील पेमेंट स्वीकारले गेले नाही.')} ${esc(rej.note ?? '')}</p>`
+    : !profileDone() ? `<p class="muted">${bi('Save your profile first.', 'आधी तुमची माहिती जतन करा.')}</p>` : '';
+  const canPay = !live && profileDone();
+  $('#pay-form').hidden = !canPay;
+  if (canPay) {
+    if (set.qr_url) { const q = $<HTMLImageElement>('#qr'); q.src = set.qr_url; q.hidden = false; }
+    if (set.upi_vpa) { const a = $<HTMLAnchorElement>('#upi'); a.href = upiLink(set.upi_vpa, set.payee_name, Number(set.fee), `Trilok Utsav ${me.wing ? me.wing + '-' : ''}${me.flat_no}`); a.hidden = false; }
+  }
+}
+
+async function loadRegs() {
+  const { data, error } = await sb.from('registrations').select('*').order('id');
+  if (error) return sayErr(error);
+  $('#mine').innerHTML = data.map((r) => `<li><span>${bi(KINDS[r.kind].en, KINDS[r.kind].mr)}:</span> <b>${esc(r.participant)}</b> ${pill(r.status)}
+    ${r.status === 'pending' ? `<button class="btn btn-sm btn-danger" data-del="${r.id}" type="button">${bi('Remove', 'काढा')}</button>` : ''}
+    ${r.details ? `<small>${esc(r.details)}</small>` : ''}</li>`).join('');
+}
+
+$('#mine').addEventListener('click', async (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>('[data-del]')?.dataset.del;
+  if (!id || !confirm(mr() ? 'ही नोंदणी काढायची?' : 'Remove this entry?')) return;
+  const { error } = await sb.from('registrations').delete().eq('id', id);
+  error ? sayErr(error) : loadRegs();
+});
+
+$('#profile-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target as HTMLFormElement);
+  const phone = normalizePhone(String(fd.get('phone')));
+  if (!phone) return say('Enter a valid 10-digit mobile number.', 'वैध १० अंकी मोबाईल नंबर टाका.');
+  const row = { full_name: String(fd.get('full_name')).trim(), phone, wing: String(fd.get('wing')).trim().toUpperCase() || null, flat_no: String(fd.get('flat_no')).trim().toUpperCase() };
+  const { error } = await sb.from('profiles').update(row).eq('id', uid);
+  if (error) return sayErr(error);
+  Object.assign(me, row);
+  $('#hi-name').textContent = me.full_name;
+  say('Profile saved.', 'माहिती जतन झाली.', true);
+  loadPay();
+});
+
+$('#utr-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target as HTMLFormElement;
+  const utr = normalizeUtr(String(new FormData(form).get('utr')));
+  if (!utr) return say('Enter the transaction ID exactly as shown in your UPI app.', 'UPI ॲपमध्ये दिसतो तसाच ट्रान्झॅक्शन आयडी टाका.');
+  const { error } = await sb.from('payments').insert({ utr, amount: set.fee });
+  if (error) return error.message.includes('payments_utr') ? say('This transaction ID is already used.', 'हा ट्रान्झॅक्शन आयडी आधीच वापरला आहे.') : sayErr(error);
+  form.reset();
+  say('Payment submitted. The committee will confirm it soon.', 'पेमेंट नोंदवले. समिती लवकरच ते निश्चित करेल.', true);
+  loadPay();
+});
+
+$('#reg-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target as HTMLFormElement;
+  if (!profileDone()) return say('Save your profile first.', 'आधी तुमची माहिती जतन करा.');
+  const fd = new FormData(form);
+  const { error } = await sb.from('registrations').insert({ kind: fd.get('kind'), participant: String(fd.get('participant')).trim(), details: String(fd.get('details')).trim() });
+  if (error) return sayErr(error);
+  form.reset(); hint();
+  say('Name registered!', 'नाव नोंदवले!', true);
+  loadRegs();
+});
+
+load();

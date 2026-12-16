@@ -1,0 +1,54 @@
+// Pure helpers (no DOM, no network) — tested in tests/lib.test.mjs.
+
+/** HTML-escape text from the database before putting it in innerHTML. */
+export const esc = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** Both languages in one go; CSS shows the one the visitor picked (html.mr). Inputs are escaped. */
+export const bi = (en: unknown, mr: unknown = en) => `<span class="en">${esc(en)}</span><span class="mr">${esc(mr)}</span>`;
+
+/** Indian mobile → +91XXXXXXXXXX, or null. */
+export function normalizePhone(input: string): string | null {
+  const d = input.replace(/[\s\-()]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '');
+  return /^[6-9]\d{9}$/.test(d) ? `+91${d}` : null;
+}
+
+/** UPI transaction ID (UTR): letters/digits, 6–35 long (matches the DB check). */
+export function normalizeUtr(input: string): string | null {
+  const u = input.replace(/\s/g, '').toUpperCase();
+  return /^[A-Z0-9]{6,35}$/.test(u) ? u : null;
+}
+
+/** upi:// link that opens any UPI app with payee, amount and note filled in. */
+export function upiLink(vpa: string, name: string, amount: number, note: string): string {
+  const q = new URLSearchParams({ pa: vpa, pn: name, am: amount.toFixed(2), cu: 'INR', tn: note });
+  return `upi://pay?${q.toString().replace(/\+/g, '%20')}`;
+}
+
+/** ₹1,100 in English digits or ₹१,१०० in Marathi digits. */
+export const rupees = (n: number, lang: 'en' | 'mr' = 'en') =>
+  `₹${Number(n).toLocaleString(lang === 'mr' ? 'mr-IN-u-nu-deva' : 'en-IN', { maximumFractionDigits: 0 })}`;
+
+/** CSV that opens cleanly in Excel. Text starting with = + - @ is prefixed so it can't run as a formula. */
+export function toCsv(rows: (string | number | null | undefined)[][]): string {
+  const cell = (v: unknown) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@]/.test(s) && !/^\+\d+$/.test(s)) s = `'${s}`;
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return '﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
+}
+
+/** Sign-up types: English, Marathi, and what the details box asks for. */
+export const KINDS: Record<string, { en: string; mr: string; hintEn: string; hintMr: string }> = {
+  puja: { en: 'Satyanarayan Puja', mr: 'सत्यनारायण पूजा', hintEn: 'Couple names (optional)', hintMr: 'जोडप्याची नावे (ऐच्छिक)' },
+  solo_dance: { en: 'Solo Dance', mr: 'सोलो डान्स', hintEn: 'Song name, age', hintMr: 'गाण्याचे नाव, वय' },
+  group_dance: { en: 'Group Dance', mr: 'ग्रुप डान्स', hintEn: 'Song name, members’ names', hintMr: 'गाण्याचे नाव, सदस्यांची नावे' },
+  singing: { en: 'Singing', mr: 'गायन', hintEn: 'Song name', hintMr: 'गाण्याचे नाव' },
+  felicitation: { en: 'Student Felicitation', mr: 'विद्यार्थी गौरव', hintEn: '10th/12th marks, or State/International achievement', hintMr: '१०वी/१२वी गुण, किंवा राज्य/आंतरराष्ट्रीय स्तरावरील यश' },
+};
+
+export const STATUS: Record<string, [string, string]> = {
+  pending: ['Waiting for check', 'तपासणी बाकी'], verified: ['Paid ✓', 'भरले ✓'], approved: ['Confirmed ✓', 'निश्चित ✓'], rejected: ['Rejected', 'नाकारले'],
+};
+

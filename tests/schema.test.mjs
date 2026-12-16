@@ -1,0 +1,50 @@
+// Runs docs/schema.sql in in-memory Postgres (Supabase parts stubbed) and checks the trigger rules. RLS is not exercised (superuser).
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'fs';
+const db = new PGlite();
+await db.exec(`
+create role anon; create role authenticated;
+create schema auth;
+create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
+create schema storage;
+create table storage.buckets (id text primary key, name text, public bool);
+create table storage.objects (id serial, bucket_id text, name text);`);
+await db.exec(readFileSync(new URL('../docs/schema.sql', import.meta.url), 'utf8'));
+
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
+const one = async (s) => (await db.query(s)).rows[0];
+const as = (u) => db.exec(`select set_config('app.uid', '${u}', false)`);
+const expectErr = async (s, msg) => { try { await db.exec(s); ok(false, 'expected error: ' + msg); } catch (e) { ok(e.message.includes(msg), msg + ' / got: ' + e.message); } };
+const A = '00000000-0000-0000-0000-000000000001', M = '00000000-0000-0000-0000-000000000002';
+
+await db.exec(`insert into auth.users(id,email) values ('${A}','Admin@Gmail.com'),('${M}','m@gmail.com'); update profiles set role='admin' where id='${A}';`);
+await expectErr(`insert into auth.users(id,email) values ('00000000-0000-0000-0000-000000000099','x@yahoo.com')`, 'Only Gmail');
+ok((await one(`select email from profiles where id='${A}'`)).email === 'admin@gmail.com', 'email lower-cased');
+
+await as(M);
+await expectErr(`update profiles set role='admin' where id='${M}'`, 'Only an admin');
+await expectErr(`insert into payments(utr) values ('ABC123456')`, 'Complete your profile');
+await expectErr(`insert into registrations(kind, participant) values ('singing','Me')`, 'Complete your profile');
+await db.exec(`update profiles set full_name='Member', phone='+919876543210', wing='A', flat_no='702' where id='${M}'`);
+await expectErr(`insert into payments(amount) values (1)`, 'UTR');
+await db.exec(`insert into payments(amount, status, utr) values (1, 'verified', 'ABC123456')`);
+const p = await one(`select amount, status from payments where user_id='${M}'`);
+ok(Number(p.amount) === 1100 && p.status === 'pending', 'member payment forced to fee + pending');
+await expectErr(`insert into payments(utr) values ('XYZ999999')`, 'already submitted');
+
+await db.exec(`insert into registrations(kind, participant, status) values ('solo_dance','Riya','approved')`);
+ok((await one(`select status from registrations where user_id='${M}'`)).status === 'pending', 'member sign-up stays pending');
+await db.exec(`update settings set reg_deadline = '2020-01-01'`);
+await expectErr(`insert into registrations(kind, participant) values ('singing','Me')`, 'Registration is closed');
+
+await as(A);
+await db.exec(`insert into registrations(user_id, kind, participant) values ('${M}','singing','Late entry by admin')`);
+await db.exec(`update payments set status='verified' where user_id='${M}'`);
+const s = await one(`select stats() s`);
+ok(s.s.flats_paid === 1 && Number(s.s.collected) === 1100, 'stats: 1 flat, ₹1100');
+await db.exec(`update profiles set role='admin' where id='${M}'`);
+
+console.log(fails ? `${fails} failed` : 'schema: all passed');
+process.exit(fails ? 1 : 0);

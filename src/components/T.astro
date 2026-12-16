@@ -1,0 +1,6 @@
+---
+// One piece of text in both languages; CSS shows the visitor's choice.
+interface Props { en: string; mr: string }
+const { en, mr } = Astro.props;
+---
+<span class="en">{en}</span><span class="mr">{mr}</span>

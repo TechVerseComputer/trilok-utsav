@@ -1,0 +1,128 @@
+---
+import Base from '../layouts/Base.astro';
+import T from '../components/T.astro';
+import { KINDS } from '../lib/util';
+const tabs = [
+  ['payments', 'Payments', 'देणगी'], ['regs', 'Sign-ups', 'नावनोंदणी'], ['items', 'Programme', 'कार्यक्रम'],
+  ['settings', 'Settings', 'सेटिंग्ज'], ['members', 'Members', 'सभासद'],
+];
+---
+<Base title="Admin — Trilok Utsav" noindex band={{ en: 'Admin Panel', mr: 'ॲडमिन पॅनल', subEn: 'Payments · Sign-ups · Programme · Settings', subMr: 'देणगी · नावनोंदणी · कार्यक्रम · सेटिंग्ज' }}>
+  <div class="wrap section admin">
+    <p class="alert" id="alert" role="status" hidden></p>
+    <section class="card center" data-view="denied" hidden>
+      <h1><T en="Admins only" mr="फक्त ॲडमिनसाठी" /></h1>
+      <p class="muted"><T en="Sign in with an admin Gmail account." mr="ॲडमिन Gmail खात्याने साइन इन करा." /></p>
+      <button class="btn btn-primary" id="google" type="button"><T en="Sign in with Google" mr="Google ने साइन इन करा" /></button>
+    </section>
+
+    <div data-view="app" hidden>
+      <div class="stats" id="stats"></div>
+      <div class="tabs" role="tablist">
+        {tabs.map(([k, en, mr], i) => <button type="button" role="tab" data-tab={k} aria-selected={i === 0 ? 'true' : 'false'}><T en={en} mr={mr} /></button>)}
+      </div>
+
+      <section data-panel="payments" class="card">
+        <div class="bar">
+          <select id="pay-filter"><option value="">All / सर्व</option><option value="pending" selected>To check / तपासणी बाकी</option><option value="verified">Paid / भरले</option><option value="rejected">Rejected / नाकारले</option><option value="unpaid">Not paid / न भरलेले</option></select>
+          <button class="btn btn-sm" id="pay-csv" type="button"><T en="Download Excel (CSV)" mr="Excel (CSV) डाउनलोड" /></button>
+        </div>
+        <div class="table-wrap"><table id="pay-table"></table></div>
+        <form class="form inline" id="cash-form">
+          <h3><T en="Record a cash payment" mr="रोख देणगी नोंदवा" /></h3>
+          <div class="row2">
+            <label><T en="Member" mr="सभासद" /><select name="user_id" required id="cash-member"></select></label>
+            <label><T en="Amount (₹)" mr="रक्कम (₹)" /><input name="amount" type="number" min="0" step="1" required /></label>
+          </div>
+          <button class="btn btn-primary"><T en="Save cash payment" mr="रोख देणगी जतन करा" /></button>
+        </form>
+      </section>
+
+      <section data-panel="regs" class="card" hidden>
+        <div class="bar">
+          <select id="reg-filter"><option value="">All / सर्व</option>{Object.entries(KINDS).map(([k, v]) => <option value={k}>{v.en} / {v.mr}</option>)}</select>
+          <button class="btn btn-sm" id="reg-csv" type="button"><T en="Download Excel (CSV)" mr="Excel (CSV) डाउनलोड" /></button>
+        </div>
+        <div class="table-wrap"><table id="reg-table"></table></div>
+      </section>
+
+      <section data-panel="items" class="card" hidden>
+        <p class="muted"><T en="Everything on the home page: schedule with timings, games, rules and notices. Write each in English and Marathi." mr="होम पेजवरील सर्व: वेळेसह कार्यक्रम, खेळ, नियम व सूचना. प्रत्येक इंग्रजी व मराठीत लिहा." /></p>
+        <div id="item-list"></div>
+        <form class="form" id="item-form">
+          <h3 id="item-head"><T en="Add item" mr="नवीन जोडा" /></h3>
+          <input type="hidden" name="id" />
+          <div class="row2">
+            <label><T en="Type" mr="प्रकार" /><select name="kind"><option value="schedule">Schedule / कार्यक्रम</option><option value="game">Game / खेळ</option><option value="rule">Rule / नियम</option><option value="notice">Notice / सूचना</option></select></label>
+            <label><T en="Time (optional)" mr="वेळ (ऐच्छिक)" /><input name="at_time" maxlength="30" placeholder="7:30 AM" /></label>
+            <label><T en="Order" mr="क्रम" /><input name="sort" type="number" value="0" /></label>
+          </div>
+          <div class="row2">
+            <label>Title (English)<input name="title_en" required maxlength="200" /></label>
+            <label>शीर्षक (मराठी)<input name="title_mr" required maxlength="200" lang="mr" /></label>
+          </div>
+          <div class="row2">
+            <label>Details (English)<textarea name="body_en" maxlength="2000"></textarea></label>
+            <label>तपशील (मराठी)<textarea name="body_mr" maxlength="2000" lang="mr"></textarea></label>
+          </div>
+          <div class="bar"><button class="btn btn-primary"><T en="Save" mr="जतन करा" /></button><button class="btn" type="reset" id="item-cancel"><T en="Clear" mr="रद्द" /></button></div>
+        </form>
+      </section>
+
+      <section data-panel="settings" class="card" hidden>
+        <form class="form" id="set-form">
+          <div class="row2">
+            <label><T en="Programme date & time" mr="कार्यक्रम दिनांक व वेळ" /><input name="event_at" type="datetime-local" required /></label>
+            <label><T en="Last date for names" mr="नावनोंदणी अंतिम तारीख" /><input name="reg_deadline" type="date" required /></label>
+            <label><T en="Donation per flat (₹)" mr="प्रति फ्लॅट देणगी (₹)" /><input name="fee" type="number" min="0" step="1" required /></label>
+          </div>
+          <div class="row2">
+            <label><T en="UPI ID (optional, for the 'Open UPI app' button)" mr="UPI आयडी (ऐच्छिक)" /><input name="upi_vpa" placeholder="society@okaxis" /></label>
+            <label><T en="Payee name" mr="प्राप्तकर्त्याचे नाव" /><input name="payee_name" required /></label>
+          </div>
+          <div class="row2">
+            <label>Venue (English)<input name="venue_en" required /></label>
+            <label>स्थळ (मराठी)<input name="venue_mr" required /></label>
+          </div>
+          <div class="row2">
+            <label>Theme line (English)<input name="theme_en" required /></label>
+            <label>थीम ओळ (मराठी)<input name="theme_mr" required /></label>
+          </div>
+          <label><T en="Committee contact (shown on home page)" mr="समिती संपर्क (होम पेजवर दिसेल)" /><input name="contact" placeholder="Name 98XXXXXXXX, Name 97XXXXXXXX" /></label>
+          <button class="btn btn-primary"><T en="Save settings" mr="सेटिंग्ज जतन करा" /></button>
+        </form>
+        <hr />
+        <h3><T en="Payment QR / scanner image" mr="पेमेंट QR / स्कॅनर फोटो" /></h3>
+        <div class="qr-row"><img id="qr" alt="Current QR" width="160" height="160" hidden /><label><T en="Upload new image" mr="नवीन फोटो अपलोड करा" /><input type="file" accept="image/*" id="qr-file" /></label></div>
+      </section>
+
+      <section data-panel="members" class="card" hidden>
+        <div class="table-wrap"><table id="mem-table"></table></div>
+      </section>
+    </div>
+  </div>
+</Base>
+
+<script src="../scripts/admin.ts"></script>
+
+<style>
+  .admin { display: grid; gap: 1rem; }
+  .admin [data-view='app'] { display: grid; gap: 1rem; }
+  .center { text-align: center; padding: 2.5rem 1.5rem; }
+  .tabs { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .tabs button { min-height: 42px; padding: .4rem 1rem; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: 700 .9rem var(--font); cursor: pointer; color: var(--text); }
+  .tabs button[aria-selected='true'] { background: var(--grad); color: #fff; border-color: transparent; }
+  .bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .8rem; }
+  .bar select { width: auto; }
+  .stats { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .stats :global(div) { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem; }
+  .stats :global(b) { display: block; font-size: 1.5rem; color: var(--brand-2); }
+  .inline { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  td :global(.btn) { margin: .1rem; }
+  #item-list :global(.it) { display: flex; gap: .8rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #item-list :global(.it div) { flex: 1 1 260px; }
+  #item-list :global(h4) { margin: 1rem 0 .2rem; color: var(--brand); }
+  .qr-row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  #qr { border-radius: 10px; border: 1px solid var(--line); object-fit: contain; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
+</style>

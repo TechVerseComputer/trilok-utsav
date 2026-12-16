@@ -1,0 +1,68 @@
+---
+import '../styles/global.css';
+import { Image } from 'astro:assets';
+import emblem from '../assets/emblem.webp';
+import T from '../components/T.astro';
+import Mandala from '../components/Mandala.astro';
+
+interface Props { title: string; noindex?: boolean; band?: { en: string; mr: string; subEn?: string; subMr?: string } }
+const { title, noindex = false, band } = Astro.props;
+const here = Astro.url.pathname;
+const links = [
+  { href: '/', en: 'Programme', mr: 'कार्यक्रम' },
+  { href: '/me/', en: 'My Account', mr: 'माझे खाते' },
+];
+---
+<!doctype html>
+<html lang="mr" class="mr">
+  <head>
+    <meta charset="utf-8" />
+    <script is:inline>
+      // Marathi by default; remember the visitor's choice.
+      try { if (localStorage.getItem('lang') === 'en') { document.documentElement.classList.remove('mr'); document.documentElement.lang = 'en'; } } catch {}
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content="Trilok Heights Annual Gathering & Satyanarayan Puja — 26 January 2027. त्रिलोक हाइट्स वार्षिक स्नेहसंमेलन व सत्यनारायण पूजा." />
+    <meta name="theme-color" content="#e8590c" />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/icons/favicon-48.png" type="image/png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-180.png" />
+    <meta property="og:title" content={title} />
+    <meta property="og:image" content="/icons/icon-512.png" />
+  </head>
+  <body>
+    <header class="top">
+      <nav class="wrap top-in" aria-label="Main">
+        <a href="/" class="brand"><Image src={emblem} alt="" width={44} height={44} loading="eager" /><span><T en="Trilok Utsav 2027" mr="त्रिलोक उत्सव २०२७" /><small><T en="Trilok Heights CHS" mr="त्रिलोक हाइट्स को.ऑ.हौ.सो." /></small></span></a>
+        <ul class="links">
+          {links.map((l) => <li><a href={l.href} aria-current={here === l.href ? 'page' : undefined}><T en={l.en} mr={l.mr} /></a></li>)}
+          <li hidden data-admin-link><a href="/admin/" aria-current={here === '/admin/' ? 'page' : undefined}><T en="Admin" mr="ॲडमिन" /></a></li>
+        </ul>
+        <button type="button" class="lang" id="lang" aria-label="Change language / भाषा बदला"><span class="en">मराठी</span><span class="mr">English</span></button>
+      </nav>
+      <div class="toran" aria-hidden="true"></div>
+    </header>
+    {band && (
+      <div class="band">
+        <Mandala /><Mandala class="l" />
+        <h1><T en={band.en} mr={band.mr} /></h1>
+        {band.subEn && <p><T en={band.subEn} mr={band.subMr ?? band.subEn} /></p>}
+      </div>
+    )}
+    <main><slot /></main>
+    <footer class="foot wrap">
+      <p><T en="Trilok Heights Cultural Committee" mr="त्रिलोक हाइट्स सांस्कृतिक समिती" /> · <T en="Satyam Shivam Sundaram" mr="सत्यं शिवं सुंदरम्" /></p>
+    </footer>
+    <script>
+      document.getElementById('lang')!.addEventListener('click', () => {
+        const mr = document.documentElement.classList.toggle('mr');
+        document.documentElement.lang = mr ? 'mr' : 'en';
+        try { localStorage.setItem('lang', mr ? 'mr' : 'en'); } catch {}
+      });
+      try { if (localStorage.getItem('admin') === '1') document.querySelector<HTMLElement>('[data-admin-link]')!.hidden = false; } catch {}
+      if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+    </script>
+  </body>
+</html>

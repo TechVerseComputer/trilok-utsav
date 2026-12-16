@@ -1,0 +1,20 @@
+---
+// Decorative mandala drawn in SVG (no image download). Colours come from currentColor / gradients.
+interface Props { class?: string }
+const { class: cls } = Astro.props;
+const id = `m${Math.random().toString(36).slice(2, 7)}`;
+const ring = (n: number) => Array.from({ length: n }, (_, i) => (360 / n) * i);
+---
+<svg class:list={['mandala', cls]} viewBox="-100 -100 200 200" aria-hidden="true">
+  <defs>
+    <linearGradient id={`${id}a`} x1="0" y1="-1" x2="0" y2="1"><stop offset="0" stop-color="#ffe066" /><stop offset="1" stop-color="#ff006e" /></linearGradient>
+    <linearGradient id={`${id}b`} x1="0" y1="-1" x2="0" y2="1"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#ffbe0b" /></linearGradient>
+  </defs>
+  <circle r="96" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".6" stroke-dasharray="2 3" />
+  {ring(24).map((a) => <path transform={`rotate(${a})`} d="M0-94 C8-80 8-70 0-60 C-8-70-8-80 0-94Z" fill={`url(#${id}a)`} opacity=".9" />)}
+  {ring(16).map((a) => <path transform={`rotate(${a + 11.25})`} d="M0-62 C12-50 10-36 0-28 C-10-36-12-50 0-62Z" fill={`url(#${id}b)`} opacity=".85" />)}
+  <circle r="58" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1" />
+  {ring(32).map((a) => <circle transform={`rotate(${a})`} cy="-66" r="1.8" fill="#fff" />)}
+  {ring(8).map((a) => <path transform={`rotate(${a})`} d="M0-26 C7-18 6-10 0-4 C-6-10-7-18 0-26Z" fill="#ffe066" />)}
+  <circle r="6" fill="#fff" />
+</svg>

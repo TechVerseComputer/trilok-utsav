@@ -1,0 +1,100 @@
+---
+import Base from '../layouts/Base.astro';
+import T from '../components/T.astro';
+import { KINDS } from '../lib/util';
+---
+<Base title="My Account — माझे खाते · Trilok Utsav" noindex band={{ en: 'My Account', mr: 'माझे खाते', subEn: 'Profile · Donation · Give your names', subMr: 'माहिती · देणगी · नावनोंदणी' }}>
+  <div class="wrap section me">
+    <p class="alert" id="alert" role="status" hidden></p>
+
+    <section class="card center" data-view="setup" hidden>
+      <h1><T en="Almost ready" mr="जवळजवळ तयार" /></h1>
+      <p class="muted"><T en="The database isn't connected yet. Add the Supabase keys (see README)." mr="डेटाबेस अजून जोडलेला नाही. Supabase की जोडा (README पहा)." /></p>
+    </section>
+
+    <section class="card center" data-view="signin" hidden>
+      <h1><T en="Sign in" mr="साइन इन करा" /></h1>
+      <p class="muted"><T en="Use your Gmail account to register, pay the donation and give names for the programme." mr="नावनोंदणी, देणगी भरणे आणि कार्यक्रमासाठी नावे देण्यासाठी आपल्या Gmail खात्याने साइन इन करा." /></p>
+      <button class="btn btn-primary" id="google" type="button"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#fff" d="M44.5 20H24v8.5h11.8C34.7 33.9 30.1 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z"/></svg><T en="Continue with Google" mr="Google ने पुढे जा" /></button>
+    </section>
+
+    <div data-view="app" hidden>
+      <div class="hello">
+        <h1><T en="Namaste" mr="नमस्कार" />, <span id="hi-name"></span> 🙏</h1>
+        <button class="btn btn-sm" id="signout" type="button"><T en="Sign out" mr="साइन आउट" /></button>
+      </div>
+
+      <section class="card card-glow" id="profile">
+        <h2>1. <T en="My profile" mr="माझी माहिती" /></h2>
+        <form class="form" id="profile-form">
+          <div class="row2">
+            <label><T en="Full name" mr="पूर्ण नाव" /><input name="full_name" required maxlength="80" autocomplete="name" /></label>
+            <label><T en="Mobile number" mr="मोबाईल नंबर" /><input name="phone" required inputmode="tel" autocomplete="tel" placeholder="98XXXXXXXX" /></label>
+          </div>
+          <div class="row2">
+            <label><T en="Building / Wing" mr="बिल्डिंग / विंग" /><input name="wing" maxlength="20" placeholder="A" /></label>
+            <label><T en="Flat number" mr="फ्लॅट नंबर" /><input name="flat_no" required maxlength="20" placeholder="702" /></label>
+          </div>
+          <p class="muted small"><span id="email"></span></p>
+          <button class="btn btn-primary"><T en="Save" mr="जतन करा" /></button>
+        </form>
+      </section>
+
+      <section class="card card-glow" id="pay">
+        <h2>2. <T en="Donation" mr="देणगी" /> <span id="fee"></span> <small class="muted"><T en="per flat" mr="प्रति फ्लॅट" /></small></h2>
+        <div id="pay-status"></div>
+        <div id="pay-form" hidden>
+          <ol class="steps">
+            <li><T en="Scan the QR with any UPI app (GPay, PhonePe, Paytm…) and pay the amount." mr="कोणत्याही UPI ॲपने (GPay, PhonePe, Paytm…) QR स्कॅन करून रक्कम पे करा." /></li>
+            <li><T en="Copy the 12-digit transaction ID (UTR / UPI Ref No.) from the payment receipt." mr="पेमेंट पावतीमधील १२ अंकी ट्रान्झॅक्शन आयडी (UTR / UPI Ref No.) कॉपी करा." /></li>
+            <li><T en="Enter it below. The committee will confirm it." mr="तो खाली नोंदवा. समिती ते तपासून निश्चित करेल." /></li>
+          </ol>
+          <div class="qr-box">
+            <img id="qr" alt="Payment QR code" width="240" height="240" hidden />
+            <a class="btn" id="upi" hidden><T en="Open UPI app" mr="UPI ॲप उघडा" /></a>
+          </div>
+          <form class="form" id="utr-form">
+            <label><T en="Transaction ID (UTR)" mr="ट्रान्झॅक्शन आयडी (UTR)" /><input name="utr" required inputmode="numeric" autocomplete="off" placeholder="412345678901" /></label>
+            <button class="btn btn-primary"><T en="Submit payment" mr="पेमेंट नोंदवा" /></button>
+          </form>
+        </div>
+      </section>
+
+      <section class="card card-glow" id="signup">
+        <h2>3. <T en="Give names for the programme" mr="कार्यक्रमासाठी नावनोंदणी" /></h2>
+        <p class="muted"><T en="Last date:" mr="अंतिम तारीख:" /> <b id="deadline"></b></p>
+        <ul class="mine" id="mine"></ul>
+        <form class="form" id="reg-form">
+          <label><T en="Taking part in" mr="सहभाग" />
+            <select name="kind" required>
+              {Object.entries(KINDS).map(([k, v]) => <option value={k}>{v.mr} / {v.en}</option>)}
+            </select>
+          </label>
+          <label><T en="Participant / group name" mr="सहभागी / ग्रुपचे नाव" /><input name="participant" required maxlength="120" /></label>
+          <label><span id="hint"></span><textarea name="details" maxlength="500"></textarea></label>
+          <button class="btn btn-primary"><T en="Add" mr="नोंदवा" /></button>
+        </form>
+        <p class="alert" id="closed" hidden><T en="Registration is closed. Please contact the cultural committee." mr="नावनोंदणी बंद झाली आहे. कृपया सांस्कृतिक समितीशी संपर्क साधा." /></p>
+      </section>
+    </div>
+  </div>
+</Base>
+
+<script src="../scripts/me.ts"></script>
+
+<style>
+  .me { display: grid; gap: 1.2rem; max-width: 760px; }
+  .me [data-view='app'] { display: grid; gap: 1.2rem; }
+  .center { text-align: center; padding: 2.5rem 1.5rem; }
+  .center .btn { margin-top: 1rem; }
+  .hello { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .hello h1 { font-size: 1.6rem; margin: 0; }
+  .small { font-size: .85rem; margin: 0; }
+  .steps { padding-left: 1.2rem; margin: 0 0 1rem; }
+  .qr-box { display: grid; justify-items: center; gap: .8rem; margin-bottom: 1rem; }
+  #qr { border-radius: 12px; border: 1px solid var(--line); background: #fff; object-fit: contain; }
+  .mine { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+  .mine :global(li) { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 12px; }
+  .mine :global(li b) { margin-right: auto; }
+  .mine :global(li small) { flex-basis: 100%; color: var(--muted); }
+</style>
