@@ -1,5 +1,6 @@
 // Fills the home page from the database, so the admin's changes show without a rebuild.
-import { sb, configured } from '../lib/supabase';
+// Fast path: draw at once from the last copy (saved on this phone, or baked in at deploy), then refresh from the network.
+import { homeData } from '../lib/env';
 import { bi, esc, rupees, upiLink, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
@@ -47,14 +48,13 @@ dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); //
 $('#pd-prev')!.addEventListener('click', () => openItem((Number(dlg.dataset.i) + schedule.length - 1) % schedule.length));
 $('#pd-next')!.addEventListener('click', () => openItem((Number(dlg.dataset.i) + 1) % schedule.length));
 
-async function load() {
-  if (!configured) return;
-  const [s, it, st] = await Promise.all([
-    sb.from('settings').select('*').single(),
-    sb.from('items').select('*').order('sort').order('id'),
-    sb.rpc('stats'),
-  ]);
-  const set: Row | null = s.data;
+type Data = { set: Row | null; items: Row[]; stats: Row | null };
+let drawn = '';
+function render(d: Data) {
+  const json = JSON.stringify(d);
+  if (json === drawn) return;   // same as on screen: don't redraw (keeps animations calm)
+  drawn = json;
+  const set = d.set;
   if (set) {
     show(set.event_at);
     $('#venue')!.innerHTML = `📍 ${bi(set.venue_en, set.venue_mr)}`; $('#venue')!.hidden = false;
@@ -68,10 +68,15 @@ async function load() {
     upi.href = upiLink(vpa, set.payee_name, Number(set.fee), 'Trilok Utsav donation');
     upi.querySelectorAll<HTMLElement>('.upi-amt').forEach((el) => (el.textContent = rupees(set.fee, el.closest('.mr') ? 'mr' : 'en')));
     upi.hidden = false;
-    $('#vpa')!.textContent = vpa; $('#vpa-row')!.hidden = false;
-    if (set.contact) { $('#contact')!.innerHTML = `${bi('Cultural committee:', 'सांस्कृतिक समिती:')} ${esc(set.contact)}`; $('#contact')!.hidden = false; }
+    $('#vpa')!.innerHTML = esc(vpa).replace('@', '<wbr>@');   // if it must wrap, wrap before @
+    $('#vpa-row')!.hidden = false;
+    if (set.contact) {
+      // phone numbers in the contact text become tap-to-call links
+      const text = esc(set.contact).replace(/(\+?\d[\d\s-]{8,}\d)/g, (m: string) => `<a href="tel:${m.replace(/[^\d+]/g, '')}">${m}</a>`);
+      $('#contact')!.innerHTML = `${bi('Cultural committee:', 'सांस्कृतिक समिती:')} ${text}`; $('#contact')!.hidden = false;
+    }
   }
-  const items: Row[] = it.data ?? [];
+  const items: Row[] = d.items;
   document.querySelectorAll<HTMLElement>('[data-kind]').forEach((box) => {
     const list = items.filter((x) => x.kind === box.dataset.kind);
     const body = (x: Row) => (x.body_en || x.body_mr ? `<p>${bi(x.body_en, x.body_mr || x.body_en)}</p>` : '');
@@ -89,13 +94,24 @@ async function load() {
       if (box.dataset.kind === 'notice') $('#notices')!.hidden = !list.length;
     }
   });
-  const n: Row | null = st.data;
+  const n = d.stats;
   if (n && (n.flats_paid || n.entries)) {
     $('#stats')!.innerHTML = `<div><b>${esc(n.flats_paid)}</b>${bi('flats contributed', 'फ्लॅटनी देणगी दिली')}</div><div><b>${esc(n.entries)}</b>${bi('sign-ups', 'नावनोंदणी')}</div>`;
     $('#stats')!.hidden = false;
   }
 }
-load();
+
+const CACHE_KEY = 'home-data';
+const ok = (d: unknown): d is Data => !!d && typeof d === 'object' && Array.isArray((d as Data).items) && !!(d as Data).set;
+const saved = (() => { try { return JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null'); } catch { return null; } })();
+const baked = (() => { try { return JSON.parse(document.getElementById('snap')?.textContent ?? 'null'); } catch { return null; } })();
+const first = ok(saved) ? saved : ok(baked) ? baked : null;
+if (first) render(first);
+homeData().then((d) => {
+  if (!ok(d)) return;
+  render(d);
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch { /* storage full or blocked: fine */ }
+}).catch(() => { /* offline: keep the copy on screen */ });
 
 // Pointer effects (mouse only, and only if the visitor hasn't asked for less motion): 3D tilt and magnetic buttons.
 if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
@@ -118,6 +134,10 @@ if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').mat
 
 $('#vpa-copy')?.addEventListener('click', async (e) => {
   const b = e.currentTarget as HTMLElement;
-  try { await navigator.clipboard.writeText($('#vpa')!.textContent!); b.innerHTML = bi('Copied ✓', 'कॉपी झाले ✓'); }
+  try {
+    await navigator.clipboard.writeText($('#vpa')!.textContent!);
+    b.classList.add('done'); b.title = 'Copied / कॉपी झाले';
+    setTimeout(() => b.classList.remove('done'), 2000);
+  }
   catch { getSelection()?.selectAllChildren($('#vpa')!); }   // no clipboard permission: select it for manual copy
 });

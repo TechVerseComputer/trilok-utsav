@@ -4,6 +4,10 @@ import { Image } from 'astro:assets';
 import emblem from '../assets/emblem.webp';
 import T from '../components/T.astro';
 import Mandala from '../components/Mandala.astro';
+import { SB_URL } from '../lib/env';
+// Fetch the two fonts every page needs first, instead of after the CSS is read.
+import devaFont from '@fontsource-variable/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-wght-normal.woff2?url';
+import latinFont from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url';
 
 interface Props { title: string; noindex?: boolean; band?: { en: string; mr: string; subEn?: string; subMr?: string } }
 const { title, noindex = false, band } = Astro.props;
@@ -34,6 +38,9 @@ const links = [
     <meta name="description" content="Trilok Heights Annual Gathering & Satyanarayan Puja — 26 January 2027. त्रिलोक हाइट्स वार्षिक स्नेहसंमेलन व सत्यनारायण पूजा." />
     <meta name="theme-color" content="#e8590c" />
     {noindex && <meta name="robots" content="noindex" />}
+    <link rel="preload" href={devaFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={latinFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href={SB_URL} crossorigin />
     <link rel="icon" href="/icons/favicon-48.png" type="image/png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-180.png" />
@@ -64,7 +71,7 @@ const links = [
     )}
     <main><slot /></main>
     <dialog class="install-help" id="install-help" aria-labelledby="install-title">
-      <img src="/icons/icon-192.png" alt="" width="72" height="72" />
+      <Image src={emblem} alt="" width={72} height={72} densities={[1, 2]} loading="lazy" />
       <h2 id="install-title"><T en="Install Trilok Utsav" mr="त्रिलोक उत्सव ॲप इन्स्टॉल करा" /></h2>
       <p><b>Android (Chrome):</b> <T en="tap the ⋮ menu → 'Install app' or 'Add to Home screen'." mr="⋮ मेनू → 'Install app' किंवा 'Add to Home screen' वर टॅप करा." /></p>
       <p><b>iPhone (Safari):</b> <T en="tap Share ⬆ → 'Add to Home Screen'." mr="Share ⬆ → 'Add to Home Screen' वर टॅप करा." /></p>
@@ -73,23 +80,23 @@ const links = [
     <dialog class="guide" id="guide" aria-labelledby="guide-title">
       <button type="button" class="g-skip" data-g="skip"><T en="Skip" mr="वगळा" /></button>
       <div class="g-step" data-step="0">
-        <img src="/icons/icon-192.png" alt="" width="120" height="120" class="g-round" />
+        <Image src={emblem} alt="" width={120} height={120} densities={[1, 2]} loading="lazy" class="g-round" />
         <h2 id="guide-title"><T en="Welcome to Trilok Utsav 2027" mr="त्रिलोक उत्सव २०२७ मध्ये स्वागत" /></h2>
         <p><T en="First, choose your language. You can change it anytime from the top bar." mr="आधी आपली भाषा निवडा. वरच्या बारमधून कधीही बदलू शकता." /></p>
         <div class="g-langs"><button type="button" class="btn" data-setlang="mr">मराठी</button><button type="button" class="btn" data-setlang="en">English</button></div>
       </div>
       <div class="g-step" data-step="1" hidden>
-        <img src="/programme/2.webp" alt="" width="200" height="243" />
+        <img src="/programme/2.webp" alt="" width="200" height="243" loading="lazy" />
         <h2><T en="The day's programme" mr="दिवसभराचे कार्यक्रम" /></h2>
         <p><T en="26 January: flag hoisting, Satyanarayan Puja, games, haldi-kunku, lucky draw, Bhakticha Jagar and mahaprasad. Tap any card for details." mr="२६ जानेवारी: ध्वजारोहण, सत्यनारायण पूजा, खेळ, हळदी-कुंकू, लकी ड्रॉ, भक्तीचा जागर आणि महाप्रसाद. तपशीलासाठी कोणत्याही कार्डवर टॅप करा." /></p>
       </div>
       <div class="g-step" data-step="2" hidden>
-        <img src="/signup/2.webp" alt="" width="200" height="227" />
+        <img src="/signup/2.webp" alt="" width="200" height="227" loading="lazy" />
         <h2><T en="Give your names" mr="नावनोंदणी करा" /></h2>
         <p><T en="Sign in with Gmail, fill your flat details, then register for puja, dance, singing or student felicitation — before 10 January." mr="Gmail ने साइन इन करा, फ्लॅटची माहिती भरा, आणि पूजा, डान्स, गायन किंवा विद्यार्थी गौरवसाठी १० जानेवारीपूर्वी नोंदणी करा." /></p>
       </div>
       <div class="g-step" data-step="3" hidden>
-        <img src="/programme/5.webp" alt="" width="200" height="243" />
+        <img src="/programme/5.webp" alt="" width="200" height="243" loading="lazy" />
         <h2><T en="Donation ₹1,100 per flat" mr="प्रति फ्लॅट ₹१,१०० देणगी" /></h2>
         <p><T en="Scan the society QR in any UPI app, then enter the transaction ID in the app. Install the app for quick access!" mr="कोणत्याही UPI ॲपने सोसायटीचा QR स्कॅन करा आणि ॲपमध्ये ट्रान्झॅक्शन आयडी नोंदवा. झटपट वापरासाठी ॲप इन्स्टॉल करा!" /></p>
         <button type="button" class="btn btn-gold" data-install><T en="Download App" mr="ॲप डाउनलोड करा" /></button>
