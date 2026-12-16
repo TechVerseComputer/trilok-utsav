@@ -30,7 +30,7 @@ async function load() {
   if (p.error || s.error) { show('app'); return sayErr((p.error || s.error)!); }
   me = p.data; set = s.data;
   try { localStorage.setItem('admin', me.role === 'admin' ? '1' : '0'); } catch {}
-  if (me.role === 'admin') document.querySelector<HTMLElement>('[data-admin-link]')!.hidden = false;
+  if (me.role === 'admin') document.querySelectorAll<HTMLElement>('[data-admin-link]').forEach((a) => (a.hidden = false));
 
   $('#hi-name').textContent = me.full_name || session.user.email!;
   $('#email').textContent = me.email;

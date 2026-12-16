@@ -125,3 +125,27 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
   }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(40px) scale(.96); } }
+
+/* ── App: install button + help, phone tab bar (like KYS Club) ── */
+.install { display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; min-width: 40px; justify-content: center; padding: 0 .9rem; border-radius: 999px; border: 0;
+  background: var(--grad); color: #fff; font: 700 .88rem var(--font); cursor: pointer; white-space: nowrap; box-shadow: 0 8px 18px -8px #ff006e; animation: nudge 3s ease-in-out infinite; }
+.install svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes nudge { 0%, 80%, 100% { transform: translateY(0); } 85% { transform: translateY(-3px); } 90% { transform: translateY(0); } 95% { transform: translateY(-2px); } }
+.install-help { width: min(420px, 100% - 2rem); border: 0; border-radius: 24px; padding: 1.6rem; text-align: center; color: var(--text); box-shadow: var(--shadow-lg); }
+.install-help::backdrop { background: #240046b3; backdrop-filter: blur(3px); }
+.install-help img { margin: 0 auto .8rem; border-radius: 18px; }
+.install-help h2 { font-size: 1.3rem; }
+.install-help p { color: var(--muted); margin: 0 0 .7rem; }
+.install-help .btn { width: 100%; margin-top: .4rem; }
+
+.tabbar { display: none; }
+@media (max-width: 899px) {
+  .links { display: none; }               /* the tab bar replaces them on phones */
+  .install span { display: none; } .install { padding: 0; }
+  .tabbar { position: fixed; z-index: 30; inset: auto 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: .35rem .4rem max(.35rem, env(safe-area-inset-bottom));
+    background: color-mix(in srgb, #fff 94%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px -18px #24004666; }
+  .tabbar a { display: grid; justify-items: center; gap: .1rem; padding: .35rem 0; min-height: 52px; border-radius: 14px; color: var(--muted); text-decoration: none; font-size: .72rem; font-weight: 700; }
+  .tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .tabbar a[aria-current='page'] { color: #fff; background: var(--grad); }
+  body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+}

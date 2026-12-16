@@ -8,6 +8,14 @@ import Mandala from '../components/Mandala.astro';
 interface Props { title: string; noindex?: boolean; band?: { en: string; mr: string; subEn?: string; subMr?: string } }
 const { title, noindex = false, band } = Astro.props;
 const here = Astro.url.pathname;
+// Phone tab bar (app view), like KYS Club. Icons are 24×24 stroke paths.
+const tabs = [
+  { href: '/', en: 'Home', mr: 'होम', icon: 'M3 11l9-7 9 7v9h-6v-6H9v6H3z' },
+  { href: '/#schedule', en: 'Programme', mr: 'कार्यक्रम', icon: 'M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 12h3M8 16h6' },
+  { href: '/me/#signup', en: 'Register', mr: 'नोंदणी', icon: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z' },
+  { href: '/me/#pay', en: 'Donate', mr: 'देणगी', icon: 'M6 3h12M6 8h12M14 21L6 13h3a5 5 0 0 0 0-10' },
+  { href: '/me/', en: 'Account', mr: 'खाते', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' },
+];
 const links = [
   { href: '/', en: 'Programme', mr: 'कार्यक्रम' },
   { href: '/me/', en: 'My Account', mr: 'माझे खाते' },
@@ -40,6 +48,9 @@ const links = [
           {links.map((l) => <li><a href={l.href} aria-current={here === l.href ? 'page' : undefined}><T en={l.en} mr={l.mr} /></a></li>)}
           <li hidden data-admin-link><a href="/admin/" aria-current={here === '/admin/' ? 'page' : undefined}><T en="Admin" mr="ॲडमिन" /></a></li>
         </ul>
+        <button type="button" class="install" data-install aria-label="Get the app / ॲप डाउनलोड करा">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg><span><T en="Get the app" mr="ॲप डाउनलोड" /></span>
+        </button>
         <button type="button" class="lang" id="lang" aria-label="Change language / भाषा बदला"><span class="en">मराठी</span><span class="mr">English</span></button>
       </nav>
       <div class="toran" aria-hidden="true"></div>
@@ -52,6 +63,19 @@ const links = [
       </div>
     )}
     <main><slot /></main>
+    <dialog class="install-help" id="install-help" aria-labelledby="install-title">
+      <img src="/icons/icon-192.png" alt="" width="72" height="72" />
+      <h2 id="install-title"><T en="Install Trilok Utsav" mr="त्रिलोक उत्सव ॲप इन्स्टॉल करा" /></h2>
+      <p><b>Android (Chrome):</b> <T en="tap the ⋮ menu → 'Install app' or 'Add to Home screen'." mr="⋮ मेनू → 'Install app' किंवा 'Add to Home screen' वर टॅप करा." /></p>
+      <p><b>iPhone (Safari):</b> <T en="tap Share ⬆ → 'Add to Home Screen'." mr="Share ⬆ → 'Add to Home Screen' वर टॅप करा." /></p>
+      <form method="dialog"><button class="btn btn-primary"><T en="OK" mr="ठीक आहे" /></button></form>
+    </dialog>
+    <nav class="tabbar" aria-label="App">
+      {tabs.map((x) => (
+        <a href={x.href} aria-current={here === x.href ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={x.icon} /></svg><span><T en={x.en} mr={x.mr} /></span></a>
+      ))}
+      <a href="/admin/" hidden data-admin-link aria-current={here === '/admin/' ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" /></svg><span><T en="Admin" mr="ॲडमिन" /></span></a>
+    </nav>
     <footer class="foot wrap">
       <p><T en="Trilok Heights Cultural Committee" mr="त्रिलोक हाइट्स सांस्कृतिक समिती" /> · <T en="Satyam Shivam Sundaram" mr="सत्यं शिवं सुंदरम्" /></p>
     </footer>
@@ -61,7 +85,20 @@ const links = [
         document.documentElement.lang = mr ? 'mr' : 'en';
         try { localStorage.setItem('lang', mr ? 'mr' : 'en'); } catch {}
       });
-      try { if (localStorage.getItem('admin') === '1') document.querySelector<HTMLElement>('[data-admin-link]')!.hidden = false; } catch {}
+      try { if (localStorage.getItem('admin') === '1') document.querySelectorAll<HTMLElement>('[data-admin-link]').forEach((a) => (a.hidden = false)); } catch {}
+      // "Get the app": the browser's own install prompt where offered (Android, Chrome, Edge), otherwise how-to steps (iPhone).
+      let prompt: any = null;
+      const installs = document.querySelectorAll<HTMLElement>('[data-install]');
+      const hideInstall = () => installs.forEach((b) => (b.hidden = true));
+      if (matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone) hideInstall();
+      addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; });
+      addEventListener('appinstalled', hideInstall);
+      installs.forEach((b) => b.addEventListener('click', async () => {
+        if (!prompt) return document.querySelector<HTMLDialogElement>('#install-help')!.showModal();
+        prompt.prompt();
+        await prompt.userChoice;
+        prompt = null;
+      }));
       if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
     </script>
   </body>
