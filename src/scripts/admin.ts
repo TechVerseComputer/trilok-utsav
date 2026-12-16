@@ -22,6 +22,7 @@ const has = (q: string, ...v: unknown[]) => !q || v.some((x) => String(x ?? '').
 const qv = (id: string) => $<HTMLInputElement>(id).value.trim().toLowerCase();
 const byId = (id: string) => members.find((m) => m.id === id);
 let myId = '';
+let photoUrls: Record<string, string> = {};   // registration photo path → signed link (1 hour)
 /** Disable the form's buttons while saving, so a double click can't save twice. */
 const busy = (form: HTMLFormElement, fn: () => Promise<unknown>) => async (e: Event) => {
   e.preventDefault();
@@ -68,6 +69,12 @@ async function refresh() {
   if (err) return sayErr(err);
   members = m.data!; pays = p.data!; regs = r.data!; items = i.data!; set = s.data!;
   ledgerReady = !l.error; ledger = l.data ?? [];   // error = 002-ledger.sql not run yet
+  const paths = regs.map((x) => x.photo).filter(Boolean);
+  photoUrls = {};
+  if (paths.length) {
+    const { data } = await sb.storage.from('docs').createSignedUrls(paths, 3600);
+    for (const d of data ?? []) if (d.signedUrl && d.path) photoUrls[d.path] = d.signedUrl;
+  }
   renderCounts(); renderDash(); renderPays(); renderRegs(); renderItems(); renderSettings(); renderMembers(); renderAccounts();
   $('#updated').innerHTML = bi('Updated ', 'अपडेट ') + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 }
@@ -178,7 +185,7 @@ function renderRegs() {
   const q = qv('#reg-q'), rows = regs.filter((x) => (!f || x.kind === f) && has(q, x.participant, x.details, flat(byId(x.user_id)), byId(x.user_id)?.full_name));
   $('#reg-table').innerHTML = `<thead><tr><th>${bi('Type', 'प्रकार')}</th><th>${bi('Participant', 'सहभागी')}</th><th>${bi('Details', 'तपशील')}</th><th>${bi('Flat / by', 'फ्लॅट / नोंदणी')}</th><th>${bi('Status', 'स्थिती')}</th><th></th></tr></thead><tbody>${rows.map((x) => {
     const p = byId(x.user_id);
-    return `<tr><td>${bi(KINDS[x.kind].en, KINDS[x.kind].mr)}</td><td><b>${esc(x.participant)}</b></td><td>${esc(x.details)}</td><td>${esc(flat(p))}<br><small class="muted">${esc(p?.full_name)} ${esc(p?.phone)}</small></td><td>${pill(x.status)}</td>
+    return `<tr><td>${bi(KINDS[x.kind].en, KINDS[x.kind].mr)}</td><td><b>${esc(x.participant)}</b></td><td>${esc(x.details)}${x.photo ? `<br>${photoUrls[x.photo] ? `<a class="btn btn-sm" href="${esc(photoUrls[x.photo])}" target="_blank" rel="noopener">${bi('View photo', 'फोटो पहा')}</a>` : `<small class="muted">${bi('Photo (refresh to view)', 'फोटो (पाहण्यासाठी रिफ्रेश करा)')}</small>`}` : ''}</td><td>${esc(flat(p))}<br><small class="muted">${esc(p?.full_name)} ${esc(p?.phone)}</small></td><td>${pill(x.status)}</td>
       <td>${x.status !== 'approved' ? `<button class="btn btn-sm" data-reg="approved" data-id="${x.id}">${bi('Confirm', 'निश्चित')}</button>` : ''}${x.status !== 'rejected' ? `<button class="btn btn-sm btn-danger" data-reg="rejected" data-id="${x.id}">${bi('Reject', 'नाकारा')}</button>` : ''}</td></tr>`;
   }).join('') || `<tr><td colspan="6" class="muted">${bi('No sign-ups yet.', 'अजून नावनोंदणी नाही.')}</td></tr>`}</tbody>`;
 }
@@ -190,8 +197,8 @@ $('#reg-table').addEventListener('click', async (e) => {
   const { error } = await sb.from('registrations').update({ status: b.dataset.reg }).eq('id', b.dataset.id!);
   error ? sayErr(error) : refresh();
 });
-$('#reg-csv').addEventListener('click', () => download('trilok-signups.csv', [['Type', 'Participant', 'Details', 'Flat', 'Registered by', 'Phone', 'Status'],
-  ...regs.map((x) => { const p = byId(x.user_id); return [KINDS[x.kind].en, x.participant, x.details, flat(p), p?.full_name, p?.phone, x.status]; })]));
+$('#reg-csv').addEventListener('click', () => download('trilok-signups.csv', [['Type', 'Participant', 'Details', 'Photo', 'Flat', 'Registered by', 'Phone', 'Status'],
+  ...regs.map((x) => { const p = byId(x.user_id); return [KINDS[x.kind].en, x.participant, x.details, x.photo ? 'Yes' : '', flat(p), p?.full_name, p?.phone, x.status]; })]));
 
 const KIND_NAMES: Record<string, [string, string]> = { schedule: ['Schedule', 'कार्यक्रम'], game: ['Games', 'खेळ'], rule: ['Rules', 'नियम'], notice: ['Notices', 'सूचना'] };
 function renderItems() {

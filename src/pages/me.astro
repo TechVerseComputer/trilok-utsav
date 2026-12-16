@@ -72,6 +72,13 @@ import { KINDS } from '../lib/util';
           </label>
           <label><T en="Participant / group name" mr="सहभागी / ग्रुपचे नाव" /><input name="participant" required maxlength="120" /></label>
           <label><span id="hint"></span><textarea name="details" maxlength="500"></textarea></label>
+          <div class="photo" id="photo-box" hidden>
+            <label><T en="Photo of marksheet / certificate (clear, under 5 MB)" mr="गुणपत्रिका / प्रमाणपत्राचा स्पष्ट फोटो (५ MB पेक्षा कमी)" />
+              <input type="file" name="photo" id="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
+            </label>
+            <img id="photo-preview" alt="" hidden />
+            <small class="muted"><T en="Only the committee can see this photo." mr="हा फोटो फक्त समितीला दिसेल." /></small>
+          </div>
           <button class="btn btn-primary"><T en="Add" mr="नोंदवा" /></button>
         </form>
         <p class="alert" id="closed" hidden><T en="Registration is closed. Please contact the cultural committee." mr="नावनोंदणी बंद झाली आहे. कृपया सांस्कृतिक समितीशी संपर्क साधा." /></p>
@@ -97,4 +104,7 @@ import { KINDS } from '../lib/util';
   .mine :global(li) { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 12px; }
   .mine :global(li b) { margin-right: auto; }
   .mine :global(li small) { flex-basis: 100%; color: var(--muted); }
+  .photo { display: grid; gap: .5rem; padding: .9rem; border: 1px dashed #e3cdb2; border-radius: 14px; background: #fffaf5; }
+  .photo input { padding: .5rem; background: #fff; }
+  #photo-preview { max-width: 220px; max-height: 220px; border-radius: 10px; border: 1px solid var(--line); object-fit: contain; }
 </style>

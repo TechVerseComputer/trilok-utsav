@@ -8,8 +8,10 @@ create schema auth;
 create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
 create schema storage;
-create table storage.buckets (id text primary key, name text, public bool);
-create table storage.objects (id serial, bucket_id text, name text);`);
+create table storage.buckets (id text primary key, name text, public bool, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id serial, bucket_id text, name text);
+alter table storage.objects enable row level security;
+create function storage.foldername(name text) returns text[] language sql as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;`);
 await db.exec(readFileSync(new URL('../docs/schema.sql', import.meta.url), 'utf8'));
 
 let fails = 0;
@@ -75,6 +77,17 @@ await expectErr(`select delete_member('${U6}')`, 'verified donation');
 await db.exec(`select delete_member('${U5}')`);
 ok((await one(`select (select count(*) from auth.users where id='${U5}') + (select count(*) from profiles where id='${U5}') + (select count(*) from payments where user_id='${U5}') + (select count(*) from registrations where user_id='${U5}') n`)).n == 0, 'delete removes login, profile, payment, sign-up');
 await db.exec(readFileSync(new URL('../docs/migrations/003-delete-member.sql', import.meta.url), 'utf8'));
+
+// sign-up photo: member may attach only a file from their own folder; private 5 MB bucket
+await db.exec(`update settings set reg_deadline = '2099-01-01'`);
+await as(U6);
+await expectErr(`insert into registrations(kind, participant, photo) values ('felicitation','Kid','${A}/x.jpg')`, 'your own upload');
+await db.exec(`insert into registrations(kind, participant, photo) values ('felicitation','Kid','${U6}/123.jpg')`);
+ok((await one(`select photo from registrations where user_id='${U6}'`)).photo === `${U6}/123.jpg`, 'own photo path saved');
+const bk = await one(`select public, file_size_limit from storage.buckets where id='docs'`);
+ok(bk.public === false && Number(bk.file_size_limit) === 5242880, 'docs bucket private, 5 MB');
+await as(A);
+await db.exec(readFileSync(new URL('../docs/migrations/004-signup-photo.sql', import.meta.url), 'utf8'));
 
 console.log(fails ? `${fails} failed` : 'schema: all passed');
 process.exit(fails ? 1 : 0);

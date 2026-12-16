@@ -120,6 +120,7 @@ create table registrations (
   kind        text not null check (kind in ('puja','solo_dance','group_dance','singing','felicitation')),
   participant text not null check (length(participant) between 1 and 120),   -- who takes part (name / group name)
   details     text not null default '' check (length(details) <= 500),       -- song, members, exam & marks, achievement…
+  photo       text check (length(photo) <= 200),                              -- marksheet / certificate in private 'docs' bucket
   status      text not null default 'pending' check (status in ('pending','approved','rejected')),
   created_at  timestamptz not null default now()
 );
@@ -134,6 +135,9 @@ begin
   end if;
   if not exists (select 1 from profiles where id = new.user_id and full_name <> '' and phone is not null and flat_no is not null) then
     raise exception 'Complete your profile (name, phone, flat) first';
+  end if;
+  if new.photo is not null and new.photo not like new.user_id::text || '/%' then
+    raise exception 'Photo must be your own upload';
   end if;
   return new;
 end $$;
@@ -219,6 +223,20 @@ grant execute on function stats() to anon, authenticated;
 insert into storage.buckets (id, name, public) values ('public', 'public', true);
 create policy "admin upload" on storage.objects for insert to authenticated with check (bucket_id = 'public' and public.is_admin());
 create policy "admin update" on storage.objects for update to authenticated using (bucket_id = 'public' and public.is_admin());
+
+-- private bucket, 5 MB, images only
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('docs', 'docs', false, 5242880, array['image/jpeg','image/png','image/webp','image/heic','image/heif'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- each member writes only inside their own folder: docs/<user id>/...
+create policy "docs own upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'docs' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "docs own or admin read" on storage.objects for select to authenticated
+  using (bucket_id = 'docs' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+create policy "docs own or admin delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'docs' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+
 
 -- ───────────── Starting content (admin can edit everything in the dashboard) ─────────────
 insert into items (kind, sort, at_time, title_en, title_mr, body_en, body_mr) values

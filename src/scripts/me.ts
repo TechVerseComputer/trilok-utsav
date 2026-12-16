@@ -17,7 +17,22 @@ let me: Row = {};
 $('#google').addEventListener('click', () => signIn('/me/').then(({ error }) => error && sayErr(error)));
 $('#signout').addEventListener('click', async () => { await sb.auth.signOut(); localStorage.removeItem('admin'); location.href = '/'; });
 
-const hint = () => { const k = KINDS[$<HTMLSelectElement>('[name=kind]').value]; $('#hint').innerHTML = bi(`Details: ${k.hintEn}`, `तपशील: ${k.hintMr}`); };
+const photo = $<HTMLInputElement>('#photo'), preview = $<HTMLImageElement>('#photo-preview');
+const MAX_PHOTO = 5 * 1024 * 1024;
+const clearPhoto = () => { photo.value = ''; URL.revokeObjectURL(preview.src); preview.removeAttribute('src'); preview.hidden = true; };
+const hint = () => {
+  const kind = $<HTMLSelectElement>('[name=kind]').value, k = KINDS[kind];
+  $('#hint').innerHTML = bi(`Details: ${k.hintEn}`, `तपशील: ${k.hintMr}`);
+  $('#photo-box').hidden = kind !== 'felicitation';
+  if (kind !== 'felicitation') clearPhoto();
+};
+photo.addEventListener('change', () => {
+  const f = photo.files?.[0];
+  if (!f) return clearPhoto();
+  if (!f.type.startsWith('image/')) { clearPhoto(); return say('Choose a photo (JPG or PNG).', 'फोटो निवडा (JPG किंवा PNG).'); }
+  if (f.size > MAX_PHOTO) { clearPhoto(); return say(`This photo is ${(f.size / 1048576).toFixed(1)} MB. Please choose one under 5 MB.`, `हा फोटो ${(f.size / 1048576).toFixed(1)} MB आहे. कृपया ५ MB पेक्षा लहान फोटो निवडा.`); }
+  preview.src = URL.createObjectURL(f); preview.hidden = false;
+});
 $('[name=kind]').addEventListener('change', hint);
 hint();
 
@@ -70,7 +85,7 @@ async function loadPay() {
 async function loadRegs() {
   const { data, error } = await sb.from('registrations').select('*').order('id');
   if (error) return sayErr(error);
-  $('#mine').innerHTML = data.map((r) => `<li><span>${bi(KINDS[r.kind].en, KINDS[r.kind].mr)}:</span> <b>${esc(r.participant)}</b> ${pill(r.status)}
+  $('#mine').innerHTML = data.map((r) => `<li><span>${bi(KINDS[r.kind].en, KINDS[r.kind].mr)}:</span> <b>${esc(r.participant)}</b> ${r.photo ? `<span class="pill">${bi('Photo ✓', 'फोटो ✓')}</span>` : ''} ${pill(r.status)}
     ${r.status === 'pending' ? `<button class="btn btn-sm btn-danger" data-del="${r.id}" type="button">${bi('Remove', 'काढा')}</button>` : ''}
     ${r.details ? `<small>${esc(r.details)}</small>` : ''}</li>`).join('');
 }
@@ -78,8 +93,10 @@ async function loadRegs() {
 $('#mine').addEventListener('click', async (e) => {
   const id = (e.target as HTMLElement).closest<HTMLElement>('[data-del]')?.dataset.del;
   if (!id || !confirm(mr() ? 'ही नोंदणी काढायची?' : 'Remove this entry?')) return;
-  const { error } = await sb.from('registrations').delete().eq('id', id);
-  error ? sayErr(error) : loadRegs();
+  const { data: gone, error } = await sb.from('registrations').delete().eq('id', id).select('photo');
+  if (error) return sayErr(error);
+  if (gone?.[0]?.photo) await sb.storage.from('docs').remove([gone[0].photo]);
+  loadRegs();
 });
 
 $('#profile-form').addEventListener('submit', async (e) => {
@@ -112,10 +129,21 @@ $('#reg-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.target as HTMLFormElement;
   if (!profileDone()) return say('Save your profile first.', 'आधी तुमची माहिती जतन करा.');
-  const fd = new FormData(form);
-  const { error } = await sb.from('registrations').insert({ kind: fd.get('kind'), participant: String(fd.get('participant')).trim(), details: String(fd.get('details')).trim() });
-  if (error) return sayErr(error);
-  form.reset(); hint();
+  const fd = new FormData(form), btn = form.querySelector('button')!;
+  const file = fd.get('kind') === 'felicitation' ? photo.files?.[0] : undefined;
+  btn.disabled = true;
+  try {
+    let path: string | null = null;
+    if (file) {
+      path = `${uid}/${Date.now()}.${(file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+      say('Uploading photo…', 'फोटो अपलोड होत आहे…', true);
+      const up = await sb.storage.from('docs').upload(path, file, { contentType: file.type });
+      if (up.error) return say(`Photo upload failed: ${up.error.message}`, `फोटो अपलोड झाला नाही: ${up.error.message}`);
+    }
+    const { error } = await sb.from('registrations').insert({ kind: fd.get('kind'), participant: String(fd.get('participant')).trim(), details: String(fd.get('details')).trim(), photo: path });
+    if (error) { if (path) await sb.storage.from('docs').remove([path]); return sayErr(error); }   // don't leave an orphan photo
+  } finally { btn.disabled = false; }
+  form.reset(); clearPhoto(); hint();
   say('Name registered!', 'नाव नोंदवले!', true);
   loadRegs();
 });
