@@ -26,6 +26,16 @@ import { KINDS } from '../lib/util';
 
       <section class="card card-glow" id="profile">
         <h2>1. <T en="My profile" mr="माझी माहिती" /></h2>
+        <div class="pcard" id="pcard" hidden>
+          <span class="avatar" id="pc-initial" aria-hidden="true"></span>
+          <div class="pc-info">
+            <b id="pc-name"></b>
+            <span class="pc-flat" id="pc-flat"></span>
+            <span class="muted" id="pc-phone"></span>
+            <span class="muted small" id="pc-email"></span>
+          </div>
+          <button type="button" class="btn btn-sm" id="pc-edit"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg><T en="Edit" mr="बदला" /></button>
+        </div>
         <form class="form" id="profile-form">
           <div class="row2">
             <label><T en="Full name" mr="पूर्ण नाव" /><input name="full_name" required maxlength="80" autocomplete="name" /></label>
@@ -36,7 +46,10 @@ import { KINDS } from '../lib/util';
             <label><T en="Flat number" mr="फ्लॅट नंबर" /><input name="flat_no" required maxlength="20" placeholder="702" /></label>
           </div>
           <p class="muted small"><span id="email"></span></p>
-          <button class="btn btn-primary"><T en="Save" mr="जतन करा" /></button>
+          <div class="pf-actions">
+            <button class="btn btn-primary"><T en="Save" mr="जतन करा" /></button>
+            <button type="button" class="btn" id="pf-cancel" hidden><T en="Cancel" mr="रद्द करा" /></button>
+          </div>
         </form>
       </section>
 
@@ -105,6 +118,15 @@ import { KINDS } from '../lib/util';
   .hello { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
   .hello h1 { font-size: 1.6rem; margin: 0; }
   .small { font-size: .85rem; margin: 0; }
+  .pcard { display: flex; align-items: center; gap: 1rem; }
+  #pc-edit { position: absolute; top: 1.1rem; right: 1.1rem; }   /* top-right of the profile card */
+  .avatar { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--grad); color: #fff; font-size: 1.6rem; font-weight: 800; box-shadow: 0 10px 20px -10px #ff006e; }
+  .pc-info { display: grid; gap: .15rem; flex: 1; min-width: 0; }
+  .pc-info b { font-size: 1.2rem; }
+  .pc-flat { justify-self: start; padding: .15rem .7rem; border-radius: 999px; background: #fff0e0; color: var(--brand-2); font-weight: 800; font-size: .9rem; }
+  .pc-info .muted { overflow-wrap: anywhere; }
+  .pf-actions { display: grid; grid-template-columns: 1fr; gap: .6rem; }
+  .pf-actions:has(#pf-cancel:not([hidden])) { grid-template-columns: 2fr 1fr; }
   .steps { padding-left: 1.2rem; margin: 0 0 1rem; }
   .qr-box { display: grid; justify-items: center; gap: .8rem; margin-bottom: 1rem; }
   #qr { border-radius: 12px; border: 1px solid var(--line); background: #fff; object-fit: contain; }

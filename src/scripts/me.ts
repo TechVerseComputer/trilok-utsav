@@ -49,9 +49,7 @@ async function load() {
 
   $('#hi-name').textContent = me.full_name || session.user.email!;
   $('#email').textContent = me.email;
-  const f = $<HTMLFormElement>('#profile-form');
-  for (const k of ['full_name', 'wing', 'flat_no']) (f.elements.namedItem(k) as HTMLInputElement).value = me[k] ?? '';
-  (f.elements.namedItem('phone') as HTMLInputElement).value = (me.phone ?? '').replace(/^\+91/, '');
+  profileView(!profileDone());
   $('#fee').innerHTML = bi(rupees(set.fee), rupees(set.fee, 'mr'));
   const dl = new Date(`${set.reg_deadline}T00:00:00+05:30`);
   $('#deadline').innerHTML = bi(dl.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }), dl.toLocaleDateString('mr-IN', { day: 'numeric', month: 'long', year: 'numeric' }));
@@ -63,6 +61,22 @@ async function load() {
 }
 
 const profileDone = () => !!(me.full_name && me.phone && me.flat_no);
+
+// Saved profile shows as a card; Edit opens the form (Cancel puts the saved values back).
+function profileView(editing: boolean) {
+  const f = $<HTMLFormElement>('#profile-form');
+  for (const k of ['full_name', 'wing', 'flat_no']) (f.elements.namedItem(k) as HTMLInputElement).value = me[k] ?? '';
+  (f.elements.namedItem('phone') as HTMLInputElement).value = (me.phone ?? '').replace(/^\+91/, '');
+  f.hidden = !editing; $('#pcard').hidden = editing;
+  $('#pf-cancel').hidden = !profileDone();
+  $('#pc-initial').textContent = (me.full_name || me.email || '?').trim().charAt(0).toUpperCase();
+  $('#pc-name').textContent = me.full_name;
+  $('#pc-flat').innerHTML = bi(`Flat ${me.wing ? me.wing + '-' : ''}${me.flat_no ?? ''}`, `फ्लॅट ${me.wing ? me.wing + '-' : ''}${me.flat_no ?? ''}`);
+  $('#pc-phone').textContent = (me.phone ?? '').replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2');
+  $('#pc-email').textContent = me.email;
+}
+$('#pc-edit').addEventListener('click', () => { profileView(true); $<HTMLInputElement>('[name=full_name]').focus(); });
+$('#pf-cancel').addEventListener('click', () => profileView(false));
 
 async function loadPay() {
   const { data, error } = await sb.from('payments').select('*').order('id', { ascending: false });
@@ -134,6 +148,7 @@ $('#profile-form').addEventListener('submit', async (e) => {
   if (error) return sayErr(error);
   Object.assign(me, row);
   $('#hi-name').textContent = me.full_name;
+  profileView(false);
   say('Profile saved.', 'माहिती जतन झाली.', true);
   loadPay();
 });
