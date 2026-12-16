@@ -2,7 +2,6 @@
 import Base from '../layouts/Base.astro';
 import T from '../components/T.astro';
 import { KINDS } from '../lib/util';
-import { CATEGORIES } from '../lib/ledger';
 // [key, en, mr, svg path] — simple 24px line icons
 const nav = [
   ['dash', 'Dashboard', 'डॅशबोर्ड', 'M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z'],
@@ -13,7 +12,6 @@ const nav = [
   ['members', 'Members', 'सभासद', 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'],
   ['settings', 'Settings', 'सेटिंग्ज', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
 ];
-const allCats = [...CATEGORIES.income, ...CATEGORIES.expense];
 ---
 <Base title="Admin — Trilok Utsav" noindex>
   <div class="shell">
@@ -41,7 +39,7 @@ const allCats = [...CATEGORIES.income, ...CATEGORIES.expense];
 
       <div class="main">
         <header class="topbar">
-          <div><p class="eyebrow" id="crumb"></p><h1 id="page-title"></h1></div>
+          <h1 id="page-title"></h1>
           <small class="muted" id="updated"></small>
         </header>
         <p class="alert" id="alert" role="status" hidden></p>
@@ -125,12 +123,12 @@ const allCats = [...CATEGORIES.income, ...CATEGORIES.expense];
             <div class="ch"><h3><T en="Day book / ledger" mr="रोजकीर्द / खातेवही" /></h3>
               <div class="bar tight"><button class="btn btn-sm" id="book-csv" type="button"><T en="Export CSV" mr="CSV डाउनलोड" /></button><button class="btn btn-sm" id="book-print" type="button"><T en="Print" mr="प्रिंट" /></button></div></div>
             <div class="filters">
-              <input type="search" id="f-q" placeholder="Search party, head, ref, amount / शोधा" />
+              <label class="f-q"><T en="Search" mr="शोधा" /><input type="search" id="f-q" placeholder="Party, head, bill no., amount" /></label>
               <label><T en="From" mr="पासून" /><input type="date" id="f-from" /></label>
               <label><T en="To" mr="पर्यंत" /><input type="date" id="f-to" /></label>
-              <select id="f-kind"><option value="">In & out / सर्व</option><option value="income">Receipts / जमा</option><option value="expense">Payments / खर्च</option></select>
-              <select id="f-cat"><option value="">All heads / सर्व खाती</option>{allCats.map((c) => <option>{c}</option>)}</select>
-              <select id="f-mode"><option value="">All modes / सर्व</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option><option value="cheque">Cheque</option></select>
+              <label><T en="Type" mr="प्रकार" /><select id="f-kind"><option value="">All / सर्व</option><option value="income">Receipts / जमा</option><option value="expense">Payments / खर्च</option></select></label>
+              <label><T en="Head" mr="खाते" /><select id="f-cat"><option value="">All / सर्व</option></select></label>
+              <label><T en="Mode" mr="पद्धत" /><select id="f-mode"><option value="">All / सर्व</option><option value="cash">Cash / रोख</option><option value="upi">UPI</option><option value="bank">Bank / बँक</option><option value="cheque">Cheque / चेक</option></select></label>
               <button class="btn btn-sm" type="button" id="f-clear"><T en="Clear" mr="रद्द" /></button>
             </div>
             <div class="table-wrap"><table id="book-table" class="book"></table></div>
@@ -286,17 +284,21 @@ const allCats = [...CATEGORIES.income, ...CATEGORIES.expense];
   .row4 { display: grid; gap: .8rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .row4 .w2 { grid-column: span 2; }
   .seg { display: inline-flex; background: #f6e8f0; border-radius: 999px; padding: 4px; }
-  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label { position: relative; }
+  .seg input { position: absolute; inset: 0; opacity: 0; pointer-events: none; margin: 0; }
   .seg span { display: block; padding: .4rem 1rem; border-radius: 999px; font-weight: 700; font-size: .88rem; cursor: pointer; color: var(--muted); }
   .seg input:checked + span { background: #fff; color: var(--text); box-shadow: 0 2px 8px #0001; }
   .seg input[value='income']:checked + span { color: #067647; }
   .seg input[value='expense']:checked + span { color: var(--brand); }
   .seg input:focus-visible + span { outline: 2px solid var(--brand); }
-  .acc { display: grid; gap: 1.1rem; }
+  .acc { display: grid; gap: 1.1rem; grid-template-columns: minmax(0, 1fr); }
+  .acc > *, .grid-dash > *, .row4 > *, .main > * { min-width: 0; }  /* let wide tables scroll instead of widening the page */
   .acc[hidden] { display: none; }
-  .filters { display: grid; gap: .6rem; grid-template-columns: 2fr repeat(5, minmax(0, 1fr)) auto; align-items: end; margin-bottom: .8rem; }
-  .filters label { font-size: .78rem; color: var(--muted); font-weight: 650; }
-  .filters input, .filters select { padding: .5rem .6rem; font-size: .88rem; }
+  :global(.toran) { display: none; }
+  .filters { display: grid; gap: .7rem; grid-template-columns: minmax(160px, 1.6fr) repeat(2, minmax(150px, 1fr)) repeat(3, minmax(110px, 1fr)) auto; align-items: end; margin-bottom: 1rem; padding: .9rem; background: #fff7f0; border: 1px solid var(--line); border-radius: 14px; }
+  .filters label { display: grid; gap: .3rem; font-size: .75rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; min-width: 0; }
+  .filters input, .filters select { width: 100%; min-width: 0; height: 42px; padding: 0 .65rem; font-size: .88rem; text-transform: none; letter-spacing: 0; }
+  .filters .btn { height: 42px; }
   .book :global(td.num), .book :global(th.num), :global(#heads-table .num) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .book :global(td:first-child) { white-space: nowrap; }
   .book :global(.cr) { color: #067647; }
@@ -312,10 +314,10 @@ const allCats = [...CATEGORIES.income, ...CATEGORIES.expense];
   #qr { border-radius: 10px; border: 1px solid var(--line); object-fit: contain; }
   hr { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
 
-  @media (max-width: 1100px) {
-    .grid-dash { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 1100px) { .grid-dash { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 1280px) {
     .filters { grid-template-columns: 1fr 1fr 1fr; }
-    .filters input[type='search'] { grid-column: 1 / -1; }
+    .filters .f-q { grid-column: 1 / -1; }
   }
   @media (max-width: 899px) {
     .app { grid-template-columns: 1fr; }

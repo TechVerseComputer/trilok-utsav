@@ -14,13 +14,20 @@ const day = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: '
 const download = (name: string, rows: (string | number | null)[][]) => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv' }));
-  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
 let members: Row[] = [], pays: Row[] = [], regs: Row[] = [], items: Row[] = [], set: Row = {}, ledger: Row[] = [], ledgerReady = true;
 const has = (q: string, ...v: unknown[]) => !q || v.some((x) => String(x ?? '').toLowerCase().includes(q));
 const qv = (id: string) => $<HTMLInputElement>(id).value.trim().toLowerCase();
 const byId = (id: string) => members.find((m) => m.id === id);
+/** Disable the form's buttons while saving, so a double click can't save twice. */
+const busy = (form: HTMLFormElement, fn: () => Promise<unknown>) => async (e: Event) => {
+  e.preventDefault();
+  const btns = form.querySelectorAll('button');
+  btns.forEach((b) => (b.disabled = true));
+  try { await fn(); } finally { btns.forEach((b) => (b.disabled = false)); }
+};
 
 $('#google').addEventListener('click', () => signIn('/admin/'));
 function openTab(k: string) {
@@ -28,7 +35,7 @@ function openTab(k: string) {
   document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
   document.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== b.dataset.tab));
   $('#page-title').innerHTML = b.querySelector('.lbl')!.innerHTML;
-  $('#crumb').innerHTML = bi('Trilok Utsav · Admin', 'त्रिलोक उत्सव · ॲडमिन');
+  $('#alert').hidden = true;
   history.replaceState(null, '', `#${b.dataset.tab}`);
 }
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { openTab(b.dataset.tab!); scrollTo({ top: 0 }); }));
@@ -64,6 +71,8 @@ async function refresh() {
 }
 
 const paidIds = () => new Set(pays.filter((x) => x.status === 'verified').map((x) => x.user_id));
+/** Distinct flats (wing + flat no.) — two family members of one flat count once. */
+const flatsOf = (ms: Row[]) => new Set(ms.filter((m) => m?.flat_no).map((m) => flat(m))).size;
 
 const entries = (): Entry[] => [...fromLedger(ledger), ...fromPayments(pays, (id) => { const p = byId(id); return `${flat(p)} ${p?.full_name ?? ''}`.trim(); })];
 const kpi = (en: string, mr: string, v: string | number, sub = '', c = '') => `<div class="kpi"${c ? ` style="--c:${c}"` : ''}><small>${bi(en, mr)}</small><b>${esc(v)}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
@@ -76,7 +85,7 @@ function renderCounts() {
 }
 
 function renderDash() {
-  const all = entries(), b = book(all, {}), paidFlats = paidIds().size;
+  const all = entries(), b = book(all, {}), paid = paidIds(), paidFlats = flatsOf(members.filter((m) => paid.has(m.id))), totalFlats = flatsOf(members);
   const pend = pays.filter((x) => x.status === 'pending');
   $('#kpis').innerHTML = [
     kpi('Total collected', 'एकूण जमा', rupees(b.income), bi(`${paidFlats} flats + other`, `${paidFlats} फ्लॅट + इतर`), '#12b76a'),
@@ -98,8 +107,8 @@ function renderDash() {
       <text x="${i * bw + bw / 2}" y="${H - 4}" text-anchor="middle">${Number(d.date.slice(8))}</text>`).join('')}
   </svg>`;
 
-  const pct = members.length ? Math.round((paidFlats / members.length) * 100) : 0;
-  $('#goal').innerHTML = `<div class="ring"><div style="--p:${pct}"><b>${pct}%</b></div><p>${bi(`<b>${paidFlats}</b> of ${members.length} registered flats have paid.`, `${members.length} पैकी <b>${paidFlats}</b> फ्लॅटनी देणगी दिली.`)}<br><small class="muted">${bi('Target', 'लक्ष्य')} ${rupees(members.length * Number(set.fee ?? 0))}</small></p></div>`;
+  const pct = totalFlats ? Math.round((paidFlats / totalFlats) * 100) : 0;
+  $('#goal').innerHTML = `<div class="ring"><div style="--p:${pct}"><b>${pct}%</b></div><p>${`<b>${paidFlats} / ${totalFlats}</b> ` + bi('registered flats have paid.', 'नोंदणीकृत फ्लॅटनी देणगी दिली.')}<br><small class="muted">${bi('Target', 'लक्ष्य')} ${rupees(totalFlats * Number(set.fee ?? 0))}</small></p></div>`;
 
   const { byMode, byCategory } = summary(all);
   const modeMax = Math.max(1, ...Object.values(byMode).map(Math.abs));
@@ -135,7 +144,7 @@ function renderPays() {
     }).join('') || `<tr><td colspan="7" class="muted">${bi('Nothing here.', 'काही नाही.')}</td></tr>`}</tbody>`;
   }
   $('#cash-member').innerHTML = members.map((x) => `<option value="${x.id}">${esc(flat(x))} — ${esc(x.full_name || x.email)}</option>`).join('');
-  $<HTMLInputElement>('[name=amount]').value ||= String(Number(set.fee ?? 1100));
+  $<HTMLInputElement>('#cash-form [name=amount]').value ||= String(Number(set.fee ?? 1100));
 }
 $('#pay-filter').addEventListener('change', renderPays);
 $('#pay-q').addEventListener('input', renderPays);
@@ -148,14 +157,14 @@ $('#pay-table').addEventListener('click', async (e) => {
   const { error } = await sb.from('payments').update({ status, note, verified_at: status === 'verified' ? new Date().toISOString() : null }).eq('id', b.dataset.id!);
   error ? sayErr(error) : refresh();
 });
-$('#cash-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const fd = new FormData(e.target as HTMLFormElement);
+const cashForm = $<HTMLFormElement>('#cash-form');
+cashForm.addEventListener('submit', busy(cashForm, async () => {
+  const fd = new FormData(cashForm);
   const { error } = await sb.from('payments').insert({ user_id: fd.get('user_id'), amount: Number(fd.get('amount')), method: 'cash', status: 'verified', verified_at: new Date().toISOString() });
   if (error) return sayErr(error);
   say('Cash payment saved.', 'रोख देणगी जतन झाली.', true);
-  refresh();
-});
+  await refresh();
+}));
 $('#pay-csv').addEventListener('click', () => {
   const paid = paidIds();
   download('trilok-donations.csv', [['Flat', 'Name', 'Phone', 'Email', 'Paid', 'Amount', 'Method', 'UTR', 'Status'],
@@ -269,8 +278,7 @@ vf.querySelectorAll('[name=kind]').forEach((r) => r.addEventListener('change', f
 const resetVoucher = () => { setTimeout(() => { vEl('id').value = ''; vEl('on_date').value = istDate(new Date().toISOString()); $('#v-head').innerHTML = bi('New voucher', 'नवीन व्हाउचर'); fillCats(); }); };
 vf.addEventListener('reset', resetVoucher);
 resetVoucher();
-vf.addEventListener('submit', async (e) => {
-  e.preventDefault();
+vf.addEventListener('submit', busy(vf, async () => {
   if (!ledgerReady) return say('Run docs/migrations/002-ledger.sql in Supabase first.', 'आधी Supabase मध्ये docs/migrations/002-ledger.sql चालवा.');
   const fd = Object.fromEntries(new FormData(vf)) as Record<string, string>;
   const row = { kind: fd.kind, on_date: fd.on_date, category: fd.category.trim(), party: fd.party.trim() || null, mode: fd.mode, amount: Number(fd.amount), ref: fd.ref.trim() || null, note: fd.note.trim() || null };
@@ -278,8 +286,8 @@ vf.addEventListener('submit', async (e) => {
   if (error) return sayErr(error);
   vf.reset();
   say('Voucher saved.', 'व्हाउचर जतन झाले.', true);
-  refresh();
-});
+  await refresh();
+}));
 
 const filt = () => ({ q: $<HTMLInputElement>('#f-q').value, from: $<HTMLInputElement>('#f-from').value, to: $<HTMLInputElement>('#f-to').value,
   kind: $<HTMLSelectElement>('#f-kind').value, category: $<HTMLSelectElement>('#f-cat').value, mode: $<HTMLSelectElement>('#f-mode').value });
@@ -290,6 +298,11 @@ const money = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 
 
 function renderAccounts() {
   $('#ledger-missing').hidden = ledgerReady;
+  // Head filter: ready-made heads + any custom ones used; keep the current choice
+  const sel = $<HTMLSelectElement>('#f-cat'), cur = sel.value;
+  const cats = [...new Set([...CATEGORIES.income, ...CATEGORIES.expense, ...ledger.map((x) => x.category as string)])];
+  sel.innerHTML = `<option value="">All / सर्व</option>` + cats.map((c) => `<option>${esc(c)}</option>`).join('');
+  sel.value = cur;
   const all = entries(), b = book(all, filt()), { byMode, byCategory } = summary(all), whole = book(all, {});
   $('#acc-sum').innerHTML = [
     kpi('Receipts', 'एकूण जमा', rupees(whole.income), '', '#12b76a'), kpi('Payments', 'एकूण खर्च', rupees(whole.expense), '', '#e5197a'),
@@ -317,9 +330,7 @@ $('#heads-table').addEventListener('click', (e) => {
   const h = (e.target as HTMLElement).closest<HTMLElement>('[data-head]')?.dataset.head;
   if (!h) return;
   e.preventDefault();
-  const sel = $<HTMLSelectElement>('#f-cat');
-  if (![...sel.options].some((o) => o.value === h)) sel.add(new Option(h, h));
-  sel.value = h; renderAccounts(); $('#book-table').scrollIntoView({ behavior: 'smooth' });
+  $<HTMLSelectElement>('#f-cat').value = h; renderAccounts(); $('#book-table').scrollIntoView({ behavior: 'smooth' });
 });
 $('#book-table').addEventListener('click', async (e) => {
   const t = e.target as HTMLElement, ed = t.closest<HTMLElement>('[data-vedit]')?.dataset.vedit, del = t.closest<HTMLElement>('[data-vdel]')?.dataset.vdel;
@@ -332,7 +343,9 @@ $('#book-table').addEventListener('click', async (e) => {
   }
   if (del && confirm('Delete this voucher? / हे व्हाउचर हटवायचे?')) {
     const { error } = await sb.from('ledger').delete().eq('id', del);
-    error ? sayErr(error) : refresh();
+    if (error) return sayErr(error);
+    if (vEl('id').value === del) vf.reset();   // it was open for editing
+    refresh();
   }
 });
 $('#book-csv').addEventListener('click', () => {
