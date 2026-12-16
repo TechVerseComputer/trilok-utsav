@@ -48,7 +48,7 @@ dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); //
 $('#pd-prev')!.addEventListener('click', () => openItem((Number(dlg.dataset.i) + schedule.length - 1) % schedule.length));
 $('#pd-next')!.addEventListener('click', () => openItem((Number(dlg.dataset.i) + 1) % schedule.length));
 
-type Data = { set: Row | null; items: Row[]; stats: Row | null };
+type Data = { set: Row | null; items: Row[] };
 let drawn = '';
 function render(d: Data) {
   const json = JSON.stringify(d);
@@ -58,7 +58,6 @@ function render(d: Data) {
   if (set) {
     show(set.event_at);
     $('#venue')!.innerHTML = `📍 ${bi(set.venue_en, set.venue_mr)}`; $('#venue')!.hidden = false;
-    $('#theme')!.innerHTML = bi(set.theme_en, set.theme_mr);
     $('#fee')!.innerHTML = both(set.fee);
     const dl = new Date(`${set.reg_deadline}T00:00:00+05:30`);
     $('[data-deadline]')!.innerHTML = bi(dl.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }), dl.toLocaleDateString('mr-IN', { day: 'numeric', month: 'long', year: 'numeric' }));
@@ -108,11 +107,6 @@ ${location.origin}/
       if (box.dataset.kind === 'notice') $('#notices')!.hidden = !list.length;
     }
   });
-  const n = d.stats;
-  if (n && (n.flats_paid || n.entries)) {
-    $('#stats')!.innerHTML = `<div><b>${esc(n.flats_paid)}</b>${bi('flats contributed', 'फ्लॅटनी देणगी दिली')}</div><div><b>${esc(n.entries)}</b>${bi('sign-ups', 'नावनोंदणी')}</div>`;
-    $('#stats')!.hidden = false;
-  }
 }
 
 const CACHE_KEY = 'home-data';

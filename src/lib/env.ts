@@ -6,12 +6,10 @@ export const SB_KEY = (import.meta.env.PUBLIC_SUPABASE_ANON_KEY as string | unde
 /** Public read from Supabase REST without the 200 KB client library (home page only needs these). */
 export async function homeData() {
   const h = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
-  const get = (p: string, init: RequestInit = {}) => fetch(`${SB_URL}/rest/v1/${p}`, { ...init, headers: { ...h, ...(init.headers ?? {}) } })
-    .then((r) => (r.ok ? r.json() : null));
-  const [set, items, stats] = await Promise.all([
+  const get = (p: string) => fetch(`${SB_URL}/rest/v1/${p}`, { headers: h }).then((r) => (r.ok ? r.json() : null));
+  const [set, items] = await Promise.all([
     get('settings?select=*&limit=1').then((r) => r?.[0] ?? null),
     get('items?select=*&order=sort,id'),
-    get('rpc/stats', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }),
   ]);
-  return { set, items: items ?? [], stats };
+  return { set, items: items ?? [] };
 }
