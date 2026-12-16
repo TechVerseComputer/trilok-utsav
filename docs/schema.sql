@@ -18,14 +18,27 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from profiles where id = auth.uid() and role = 'admin')
 $$;
 
+-- Pre-approved admins (docs/migrations/001-admin-emails.sql): listed Gmails become admin at first sign-in, or at once if already signed in.
+create table admin_emails (email text primary key check (email = lower(email)));
+alter table admin_emails enable row level security;   -- no policies: SQL Editor only
+
+create function promote_listed_admin() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update profiles set role = 'admin' where email = new.email;
+  return new;
+end $$;
+create trigger admin_emails_promote after insert on admin_emails for each row execute function promote_listed_admin();
+
 create function handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.email is null or new.email !~* '^[^@\s]+@gmail\.com$' then
     raise exception 'Only Gmail accounts can register';
   end if;
-  insert into profiles (id, email, full_name)
-    values (new.id, lower(new.email), coalesce(new.raw_user_meta_data->>'full_name', ''));
+  insert into profiles (id, email, full_name, role)
+    values (new.id, lower(new.email), coalesce(new.raw_user_meta_data->>'full_name', ''),
+            case when exists (select 1 from admin_emails where email = lower(new.email)) then 'admin' else 'member' end);
   return new;
 end $$;
 create trigger on_auth_user_created after insert on auth.users
@@ -187,5 +200,5 @@ insert into items (kind, sort, at_time, title_en, title_mr, body_en, body_mr) va
  ('rule', 5, null, 'Student felicitation',          'विद्यार्थी गौरव',                       'Students who passed 10th / 12th this year, and children who won State or International level championships: give name and achievement details by 10 Jan.', 'यावर्षी १० वी / १२ वी उत्तीर्ण विद्यार्थी व राज्यस्तरीय / आंतरराष्ट्रीय स्तरावर विजेतेपद मिळवलेल्या मुलांनी नाव व यशाचा तपशील १० जानेवारीपर्यंत द्यावा.'),
  ('game', 1, null, 'Games for kids & adults', 'मुले व मोठ्यांसाठी खेळ', 'The committee will announce the games list soon.', 'खेळांची यादी लवकरच जाहीर केली जाईल.');
 
--- After you sign in once on the site, make yourself admin (change the email):
--- update profiles set role = 'admin' where email = 'you@gmail.com';
+-- Admins: add their Gmail (works before or after they first sign in):
+-- insert into admin_emails values ('you@gmail.com');

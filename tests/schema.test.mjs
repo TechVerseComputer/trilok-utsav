@@ -46,5 +46,11 @@ const s = await one(`select stats() s`);
 ok(s.s.flats_paid === 1 && Number(s.s.collected) === 1100, 'stats: 1 flat, ₹1100');
 await db.exec(`update profiles set role='admin' where id='${M}'`);
 
+// pre-approved admins: listed before sign-in → admin at sign-up; listed after → promoted at once
+await db.exec(`insert into admin_emails values ('pre@gmail.com'); insert into auth.users(id,email) values ('00000000-0000-0000-0000-000000000003','Pre@gmail.com')`);
+ok((await one(`select role from profiles where email='pre@gmail.com'`)).role === 'admin', 'listed email is admin at sign-up');
+await db.exec(`insert into auth.users(id,email) values ('00000000-0000-0000-0000-000000000004','late@gmail.com'); insert into admin_emails values ('late@gmail.com')`);
+ok((await one(`select role from profiles where email='late@gmail.com'`)).role === 'admin', 'listing an existing member promotes them');
+
 console.log(fails ? `${fails} failed` : 'schema: all passed');
 process.exit(fails ? 1 : 0);
