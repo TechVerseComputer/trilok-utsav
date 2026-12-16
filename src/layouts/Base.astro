@@ -70,6 +70,36 @@ const links = [
       <p><b>iPhone (Safari):</b> <T en="tap Share ⬆ → 'Add to Home Screen'." mr="Share ⬆ → 'Add to Home Screen' वर टॅप करा." /></p>
       <form method="dialog"><button class="btn btn-primary"><T en="OK" mr="ठीक आहे" /></button></form>
     </dialog>
+    <dialog class="guide" id="guide" aria-labelledby="guide-title">
+      <button type="button" class="g-skip" data-g="skip"><T en="Skip" mr="वगळा" /></button>
+      <div class="g-step" data-step="0">
+        <img src="/icons/icon-192.png" alt="" width="120" height="120" class="g-round" />
+        <h2 id="guide-title"><T en="Welcome to Trilok Utsav 2027" mr="त्रिलोक उत्सव २०२७ मध्ये स्वागत" /></h2>
+        <p><T en="First, choose your language. You can change it anytime from the top bar." mr="आधी आपली भाषा निवडा. वरच्या बारमधून कधीही बदलू शकता." /></p>
+        <div class="g-langs"><button type="button" class="btn" data-setlang="mr">मराठी</button><button type="button" class="btn" data-setlang="en">English</button></div>
+      </div>
+      <div class="g-step" data-step="1" hidden>
+        <img src="/programme/2.webp" alt="" width="200" height="243" />
+        <h2><T en="The day's programme" mr="दिवसभराचे कार्यक्रम" /></h2>
+        <p><T en="26 January: flag hoisting, Satyanarayan Puja, games, haldi-kunku, lucky draw, Bhakticha Jagar and mahaprasad. Tap any card for details." mr="२६ जानेवारी: ध्वजारोहण, सत्यनारायण पूजा, खेळ, हळदी-कुंकू, लकी ड्रॉ, भक्तीचा जागर आणि महाप्रसाद. तपशीलासाठी कोणत्याही कार्डवर टॅप करा." /></p>
+      </div>
+      <div class="g-step" data-step="2" hidden>
+        <img src="/signup/2.webp" alt="" width="200" height="227" />
+        <h2><T en="Give your names" mr="नावनोंदणी करा" /></h2>
+        <p><T en="Sign in with Gmail, fill your flat details, then register for puja, dance, singing or student felicitation — before 10 January." mr="Gmail ने साइन इन करा, फ्लॅटची माहिती भरा, आणि पूजा, डान्स, गायन किंवा विद्यार्थी गौरवसाठी १० जानेवारीपूर्वी नोंदणी करा." /></p>
+      </div>
+      <div class="g-step" data-step="3" hidden>
+        <img src="/programme/5.webp" alt="" width="200" height="243" />
+        <h2><T en="Donation ₹1,100 per flat" mr="प्रति फ्लॅट ₹१,१०० देणगी" /></h2>
+        <p><T en="Scan the society QR in any UPI app, then enter the transaction ID in the app. Install the app for quick access!" mr="कोणत्याही UPI ॲपने सोसायटीचा QR स्कॅन करा आणि ॲपमध्ये ट्रान्झॅक्शन आयडी नोंदवा. झटपट वापरासाठी ॲप इन्स्टॉल करा!" /></p>
+        <button type="button" class="btn btn-gold" data-install><T en="Download App" mr="ॲप डाउनलोड करा" /></button>
+      </div>
+      <div class="g-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="g-nav">
+        <button type="button" class="btn" data-g="back"><T en="Back" mr="मागे" /></button>
+        <button type="button" class="btn btn-primary" data-g="next"><span class="g-next"><T en="Next" mr="पुढे" /> →</span><span class="g-done"><T en="Let's start!" mr="सुरू करूया!" /></span></button>
+      </div>
+    </dialog>
     <nav class="tabbar" aria-label="App">
       {tabs.map((x) => (
         <a href={x.href} aria-current={here === x.href ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={x.icon} /></svg><span><T en={x.en} mr={x.mr} /></span></a>
@@ -80,11 +110,36 @@ const links = [
       <p><T en="Trilok Heights Cultural Committee" mr="त्रिलोक हाइट्स सांस्कृतिक समिती" /> · <T en="Satyam Shivam Sundaram" mr="सत्यं शिवं सुंदरम्" /></p>
     </footer>
     <script>
-      document.getElementById('lang')!.addEventListener('click', () => {
-        const mr = document.documentElement.classList.toggle('mr');
+      const setLang = (mr: boolean) => {
+        document.documentElement.classList.toggle('mr', mr);
         document.documentElement.lang = mr ? 'mr' : 'en';
         try { localStorage.setItem('lang', mr ? 'mr' : 'en'); } catch {}
+      };
+      document.getElementById('lang')!.addEventListener('click', () => setLang(!document.documentElement.classList.contains('mr')));
+
+      // First-visit guide: 4 steps, skippable, shown once per device.
+      const guide = document.getElementById('guide') as HTMLDialogElement;
+      const steps = guide.querySelectorAll<HTMLElement>('.g-step');
+      let at = 0;
+      const go = (i: number) => {
+        at = i;
+        steps.forEach((s, k) => (s.hidden = k !== i));
+        guide.querySelectorAll('.g-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+        guide.dataset.first = String(i === 0);
+        guide.dataset.last = String(i === steps.length - 1);
+      };
+      const close = () => { try { localStorage.setItem('guided', '1'); } catch {} guide.close(); };
+      guide.addEventListener('click', (e) => {
+        const t = e.target as HTMLElement;
+        const lang = t.closest<HTMLElement>('[data-setlang]')?.dataset.setlang;
+        if (lang) { setLang(lang === 'mr'); return go(1); }
+        const g = t.closest<HTMLElement>('[data-g]')?.dataset.g;
+        if (g === 'skip' || (g === 'next' && at === steps.length - 1)) close();
+        else if (g === 'next') go(at + 1);
+        else if (g === 'back') go(Math.max(0, at - 1));
       });
+      guide.addEventListener('cancel', close); // Esc counts as skip
+      try { if (!localStorage.getItem('guided') && location.pathname !== '/admin/') { go(0); guide.showModal(); } } catch {}
       try { if (localStorage.getItem('admin') === '1') document.querySelectorAll<HTMLElement>('[data-admin-link]').forEach((a) => (a.hidden = false)); } catch {}
       // "Get the app": the browser's own install prompt where offered (Android, Chrome, Edge), otherwise how-to steps (iPhone).
       let prompt: any = null;

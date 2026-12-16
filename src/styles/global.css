@@ -149,3 +149,28 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
   .tabbar a[aria-current='page'] { color: #fff; background: var(--grad); }
   body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
 }
+
+/* ── First-visit guide ── */
+.guide { width: min(440px, 100% - 1.5rem); padding: 1.6rem 1.4rem 1.2rem; border: 0; border-radius: 30px; text-align: center; color: var(--text);
+  background: linear-gradient(#fff, #fff7f0); box-shadow: 0 40px 90px -30px #240046cc; }
+.guide[open] { animation: g-in .45s var(--ease); }
+.guide::backdrop { background: var(--grad-royal); opacity: .92; }
+@keyframes g-in { from { opacity: 0; transform: scale(.88) translateY(24px); } }
+.g-skip { position: absolute; top: .8rem; right: .9rem; padding: .35rem .8rem; border: 0; border-radius: 999px; background: #f3e8ff; color: var(--brand-2); font: 700 .85rem var(--font); cursor: pointer; }
+.g-step { animation: g-step .4s var(--ease); }
+@keyframes g-step { from { opacity: 0; transform: translateX(24px); } }
+.g-step img { width: auto; height: 190px; margin: .4rem auto .8rem; filter: drop-shadow(0 14px 18px #7209b744); animation: g-float 6s ease-in-out infinite; }
+@keyframes g-float { 50% { translate: 0 -10px; } }
+.g-step .g-round { height: 120px; border-radius: 50%; box-shadow: 0 0 0 8px #ffbe0b33, 0 0 40px #ffbe0b88; }
+.g-step h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
+.g-step p { color: var(--muted); margin: 0 0 1rem; }
+.g-langs { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.g-langs .btn { font-size: 1.05rem; min-height: 54px; border: 2px solid var(--line); }
+html.mr .g-langs [data-setlang='mr'], html:not(.mr) .g-langs [data-setlang='en'] { background: var(--grad); color: #fff; border-color: transparent; }
+.g-dots { display: flex; justify-content: center; gap: .4rem; margin: .4rem 0 1rem; }
+.g-dots i { width: 8px; height: 8px; border-radius: 999px; background: #e9d5ff; transition: width .3s var(--ease), background .3s; }
+.g-dots i.on { width: 26px; background: var(--grad); }
+.g-nav { display: flex; justify-content: space-between; gap: .6rem; }
+.g-nav .btn { flex: 1; }
+.guide[data-first='true'] [data-g='back'] { visibility: hidden; }
+.guide[data-last='true'] .g-next, .guide:not([data-last='true']) .g-done { display: none; }
