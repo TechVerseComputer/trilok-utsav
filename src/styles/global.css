@@ -94,7 +94,10 @@ th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color:
 @media (max-width: 560px) { .brand small { display: none; } .links a { padding: .45rem .5rem; font-size: .85rem; } .brand > span { font-size: .9rem; } }
 .foot { padding: 3rem 0 2rem; text-align: center; color: var(--muted); font-size: .9rem; }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } html { scroll-behavior: auto; } }
+/* No moving animation anywhere (it slowed phones down). Everything rests in its final look: gradients, glows, shadows stay.
+   Hover / tap feedback (transitions) and the pointer tilt stay as effects. */
+*, *::before, *::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } html { scroll-behavior: auto; } }
 
 /* ── Festive decorations ── */
 /* marigold + mango-leaf toran hanging under the header on every page */
