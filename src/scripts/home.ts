@@ -20,10 +20,32 @@ const show = (at: string) => { eventAt = at; tick(); };
 tick();
 setInterval(tick, 30_000);
 
-/** An emoji for a schedule line, guessed from its English title. */
-const ICONS: [RegExp, string][] = [[/flag/i, '🇮🇳'], [/puja|aarti|pooja/i, '🙏'], [/game/i, '🎯'], [/haldi|kunku/i, '🌺'], [/lucky|draw/i, '🎁'],
-  [/cultur|dance|bhakti/i, '💃'], [/sing|song|music/i, '🎤'], [/prize|award|felicit/i, '🏆'], [/prasad|food|lunch|dinner/i, '🍽️']];
-const icon = (t: string) => ICONS.find(([r]) => r.test(t))?.[1] ?? '🪔';
+/** Artwork (public/programme/N.webp) and emoji for a schedule item, guessed from its English title. Order matters: "Dance & Singing Prizes" is a prize. */
+const ART: [RegExp, number, string][] = [[/flag/i, 1, '🇮🇳'], [/puja|aarti|pooja/i, 2, '🙏'], [/game/i, 3, '🎯'], [/haldi|kunku/i, 4, '🌺'], [/lucky|draw/i, 5, '🎁'],
+  [/prize|award|felicit|winner/i, 7, '🏆'], [/cultur|bhakti|sing|song|music|dance/i, 6, '🎶'], [/prasad|food|lunch|dinner/i, 8, '🍽️']];
+const art = (t: string) => ART.find(([r]) => r.test(t));
+
+// Programme detail popup
+let schedule: Row[] = [];
+const dlg = $('#prog-dlg') as HTMLDialogElement;
+const openItem = (i: number) => {
+  const x = schedule[i], a = art(x.title_en);
+  const img = $('#pd-img') as HTMLImageElement;
+  img.hidden = !a; if (a) img.src = `/programme/${a[1]}.webp`;
+  $('#pd-time')!.textContent = x.at_time ?? '';
+  $('#pd-time')!.hidden = !x.at_time;
+  $('#pd-title')!.innerHTML = bi(x.title_en, x.title_mr);
+  $('#pd-body')!.innerHTML = x.body_en || x.body_mr ? bi(x.body_en, x.body_mr || x.body_en) : '';
+  dlg.dataset.i = String(i);
+  if (!dlg.open) dlg.showModal();
+};
+$('[data-kind=schedule]')!.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
+  if (b) openItem(Number(b.dataset.i));
+});
+dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // tap outside closes
+$('#pd-prev')!.addEventListener('click', () => openItem((Number(dlg.dataset.i) + schedule.length - 1) % schedule.length));
+$('#pd-next')!.addEventListener('click', () => openItem((Number(dlg.dataset.i) + 1) % schedule.length));
 
 async function load() {
   if (!configured) return;
@@ -48,8 +70,14 @@ async function load() {
     const list = items.filter((x) => x.kind === box.dataset.kind);
     const body = (x: Row) => (x.body_en || x.body_mr ? `<p>${bi(x.body_en, x.body_mr || x.body_en)}</p>` : '');
     if (box.dataset.kind === 'schedule') {
-      box.innerHTML = list.map((x) => `<li class="reveal"><time>${esc(x.at_time ?? '')}</time><span class="ic" aria-hidden="true">${icon(x.title_en)}</span><div class="card"><h3>${bi(x.title_en, x.title_mr)}</h3>${body(x)}</div></li>`).join('')
-        || `<li class="muted">${bi('Schedule coming soon.', 'वेळापत्रक लवकरच.')}</li>`;
+      schedule = list;
+      box.innerHTML = list.map((x, i) => {
+        const a = art(x.title_en);
+        return `<li class="pc reveal" style="--i:${i}"><button type="button" data-i="${i}">
+          ${a ? `<img src="/programme/${a[1]}.webp" alt="" width="384" height="466" loading="lazy" />` : `<span class="pc-ph" aria-hidden="true">🪔</span>`}
+          ${x.at_time ? `<span class="pc-time">${esc(x.at_time)}</span>` : ''}
+          <span class="pc-title">${bi(x.title_en, x.title_mr)}</span></button></li>`;
+      }).join('') || `<li class="muted">${bi('Schedule coming soon.', 'वेळापत्रक लवकरच.')}</li>`;
     } else {
       box.innerHTML = list.map((x, i) => `<div class="card reveal"><span class="n" aria-hidden="true">${i + 1}</span>${x.at_time ? `<span class="pill">${esc(x.at_time)}</span>` : ''}<h3>${bi(x.title_en, x.title_mr)}</h3>${body(x)}</div>`).join('');
       if (box.dataset.kind === 'notice') $('#notices')!.hidden = !list.length;
