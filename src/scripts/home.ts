@@ -2,7 +2,7 @@
 // Fast path: draw at once from the last copy (saved on this phone, or baked in at deploy), then refresh from the network.
 import { homeData } from '../lib/env';
 import { saveQr } from '../lib/saveqr';
-import { bi, esc, rupees, upiLink, waLink, PAY_DEFAULT } from '../lib/util';
+import { bi, esc, rupees, payVpa, payLink, waLink, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
@@ -69,10 +69,10 @@ function render(d: Data) {
     $('#fee')!.innerHTML = both(set.fee);
     const dl = new Date(`${set.reg_deadline}T00:00:00+05:30`);
     $('[data-deadline]')!.innerHTML = bi(dl.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }), dl.toLocaleDateString('mr-IN', { day: 'numeric', month: 'long', year: 'numeric' }));
-    const vpa = set.upi_vpa || PAY_DEFAULT.vpa;
+    const vpa = payVpa(set.upi_vpa);
     ($('#qr') as HTMLImageElement).src = set.qr_url || PAY_DEFAULT.qr; $('#qr-frame')!.hidden = false;
     const upi = $('#upi-home') as HTMLAnchorElement;
-    upi.href = upiLink(vpa, set.payee_name);
+    upi.href = payLink(set.upi_vpa, set.payee_name);
     document.querySelectorAll<HTMLElement>('.upi-amt').forEach((el) => (el.textContent = rupees(set.fee, el.closest('.mr') ? 'mr' : 'en')));
     upi.hidden = false;
     $('#vpa')!.innerHTML = esc(vpa).replace('@', '<wbr>@');   // if it must wrap, wrap before @

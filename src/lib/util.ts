@@ -34,6 +34,15 @@ export function upiLink(vpa: string, name: string): string {
   return `upi://pay?${q.toString().replace(/\+/g, '%20').replace(/%40/g, '@')}`; // '@' kept literal like bank QRs; some apps don't decode %40
 }
 
+/** The society's UPI ID as the bank printed it. Getepay's ID failed with "VPA not available" when typed in lower case,
+ *  so a saved ID that is the same apart from case is replaced by the exact printed one. */
+export const payVpa = (saved?: string | null) => {
+  const v = (saved ?? '').trim();
+  return !v || v.toLowerCase() === PAY_DEFAULT.vpa.toLowerCase() ? PAY_DEFAULT.vpa : v;
+};
+/** Pay link: for the society's own ID, a byte-for-byte copy of the printed QR (its name field is the ID itself). */
+export const payLink = (saved: string | null | undefined, payee: string) => { const v = payVpa(saved); return upiLink(v, v === PAY_DEFAULT.vpa ? v : payee); };
+
 /** ₹1,100 in English digits or ₹१,१०० in Marathi digits. */
 export const rupees = (n: number, lang: 'en' | 'mr' = 'en') =>
   `${n < 0 ? '−' : ''}₹${Math.abs(Number(n)).toLocaleString(lang === 'mr' ? 'mr-IN-u-nu-deva' : 'en-IN', { maximumFractionDigits: 0 })}`;

@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { esc, bi, normalizePhone, normalizeUtr, upiLink, rupees, toCsv, waLink } from '../src/lib/util.ts';
+import { esc, bi, normalizePhone, normalizeUtr, upiLink, rupees, toCsv, waLink, payLink, payVpa } from '../src/lib/util.ts';
+// pay link must equal the printed QR exactly, even if Settings has the ID in lower case
+const QR = 'upi://pay?pa=Getepay.tbsblmqr498283@icici&pn=Getepay.tbsblmqr498283@icici';
+assert.equal(payLink('getepay.tbsblmqr498283@icici', 'Trilok Heights'), QR);
+assert.equal(payLink(null, 'Trilok Heights'), QR);
+assert.equal(payVpa(' other@okaxis '), 'other@okaxis');
+assert.equal(payLink('other@okaxis', 'Trilok Heights'), 'upi://pay?pa=other@okaxis&pn=Trilok%20Heights');
 assert.equal(waLink('नमस्कार & hi', '+919920755236'), 'https://wa.me/919920755236?text=%E0%A4%A8%E0%A4%AE%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A4%BE%E0%A4%B0%20%26%20hi');
 assert.equal(waLink('x'), 'https://wa.me/?text=x');
 

@@ -1,7 +1,7 @@
 // Member page: own profile, own donation payment, own sign-ups. RLS limits every query to this user's rows.
 import { sb, configured, signIn } from '../lib/supabase';
 import { saveQr } from '../lib/saveqr';
-import { bi, esc, normalizePhone, normalizeUtr, upiLink, waLink, rupees, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
+import { bi, esc, normalizePhone, normalizeUtr, payLink, waLink, rupees, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -96,7 +96,7 @@ async function loadPay() {
   if (canPay) {
     { const q = $<HTMLImageElement>('#qr'); q.src = set.qr_url || PAY_DEFAULT.qr; q.hidden = false; }
     document.querySelectorAll<HTMLElement>('.upi-amt').forEach((el) => (el.textContent = rupees(set.fee, el.closest('.mr') ? 'mr' : 'en')));
-    { const a = $<HTMLAnchorElement>('#upi'); a.href = upiLink(set.upi_vpa || PAY_DEFAULT.vpa, set.payee_name); a.hidden = false; }
+    { const a = $<HTMLAnchorElement>('#upi'); a.href = payLink(set.upi_vpa, set.payee_name); a.hidden = false; }
   }
 }
 
