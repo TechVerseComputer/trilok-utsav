@@ -80,7 +80,8 @@ $('#pc-edit').addEventListener('click', () => { profileView(true); $<HTMLInputEl
 $('#pf-cancel').addEventListener('click', () => profileView(false));
 
 async function loadPay() {
-  const { data, error } = await sb.from('payments').select('*').order('id', { ascending: false });
+  // .eq(user_id): admins may read every row (for the admin panel), but My Account shows only your own
+  const { data, error } = await sb.from('payments').select('*').eq('user_id', uid).order('id', { ascending: false });
   if (error) return sayErr(error);
   const live = data.find((x) => x.status !== 'rejected');
   const rej = data.find((x) => x.status === 'rejected');
@@ -126,7 +127,7 @@ $('#rc-share').addEventListener('click', async () => {
 $('#qr-save').addEventListener('click', () => saveQr($<HTMLImageElement>('#qr').src || PAY_DEFAULT.qr));
 
 async function loadRegs() {
-  const { data, error } = await sb.from('registrations').select('*').order('id');
+  const { data, error } = await sb.from('registrations').select('*').eq('user_id', uid).order('id');
   if (error) return sayErr(error);
   $('#mine').innerHTML = data.map((r) => `<li><span>${bi(KINDS[r.kind].en, KINDS[r.kind].mr)}:</span> <b>${esc(r.participant)}</b> ${r.photo ? `<span class="pill">${bi('Photo ✓', 'फोटो ✓')}</span>` : ''} ${pill(r.status)}
     ${r.status === 'pending' ? `<button class="btn btn-sm btn-danger" data-del="${r.id}" type="button">${bi('Remove', 'काढा')}</button>` : ''}
@@ -136,7 +137,7 @@ async function loadRegs() {
 $('#mine').addEventListener('click', async (e) => {
   const id = (e.target as HTMLElement).closest<HTMLElement>('[data-del]')?.dataset.del;
   if (!id || !confirm(mr() ? 'ही नोंदणी काढायची?' : 'Remove this entry?')) return;
-  const { data: gone, error } = await sb.from('registrations').delete().eq('id', id).select('photo');
+  const { data: gone, error } = await sb.from('registrations').delete().eq('id', id).eq('user_id', uid).select('photo');
   if (error) return sayErr(error);
   if (gone?.[0]?.photo) await sb.storage.from('docs').remove([gone[0].photo]);
   loadRegs();

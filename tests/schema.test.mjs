@@ -1,4 +1,4 @@
-// Runs docs/schema.sql in in-memory Postgres (Supabase parts stubbed) and checks the trigger rules. RLS is not exercised (superuser).
+// Runs docs/schema.sql in in-memory Postgres (Supabase parts stubbed) and checks the trigger rules. RLS is checked where the test switches to the 'authenticated' role.
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'fs';
 const db = new PGlite();
@@ -84,6 +84,16 @@ await as(U6);
 await expectErr(`insert into registrations(kind, participant, photo) values ('felicitation','Kid','${A}/x.jpg')`, 'your own upload');
 await db.exec(`insert into registrations(kind, participant, photo) values ('felicitation','Kid','${U6}/123.jpg')`);
 ok((await one(`select photo from registrations where user_id='${U6}'`)).photo === `${U6}/123.jpg`, 'own photo path saved');
+// RLS as a signed-in member (the owner role skips RLS, so switch to 'authenticated' for this check)
+await db.exec(`grant usage on schema auth to authenticated`);
+ok((await one(`select count(*) n from registrations where user_id <> '${U6}'`)).n > 0, 'other members have sign-ups (test is meaningful)');
+await db.exec(`set role authenticated`);
+ok((await one(`select (select count(*) from registrations where user_id <> '${U6}') + (select count(*) from payments where user_id <> '${U6}') + (select count(*) from profiles where id <> '${U6}') n`)).n == 0, "member sees no one else's sign-ups, payments or profile");
+ok((await one(`select count(*) n from registrations where user_id = '${U6}'`)).n == 1, 'member sees own sign-up');
+await db.exec(`reset role`);
+await as(A); await db.exec(`set role authenticated`);
+ok((await one(`select count(*) n from registrations where user_id <> '${A}'`)).n > 0, 'admin sees everyone (why My Account must filter by user)');
+await db.exec(`reset role`); await as(U6);
 const bk = await one(`select public, file_size_limit from storage.buckets where id='docs'`);
 ok(bk.public === false && Number(bk.file_size_limit) === 5242880, 'docs bucket private, 5 MB');
 await as(A);
