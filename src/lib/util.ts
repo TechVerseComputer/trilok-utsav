@@ -40,6 +40,9 @@ export const payVpa = (saved?: string | null) => {
   const v = (saved ?? '').trim();
   return !v || v.toLowerCase() === PAY_DEFAULT.vpa.toLowerCase() ? PAY_DEFAULT.vpa : v;
 };
+/** Getepay's merchant ID takes payments only by scanning its QR ("VPA not available" when opened from a link or typed),
+ *  so the Open-UPI-app button and UPI ID box show only when Settings has a different, ordinary UPI ID. */
+export const qrOnly = (saved?: string | null) => payVpa(saved) === PAY_DEFAULT.vpa;
 /** Pay link: for the society's own ID, a byte-for-byte copy of the printed QR (its name field is the ID itself). */
 export const payLink = (saved: string | null | undefined, payee: string) => { const v = payVpa(saved); return upiLink(v, v === PAY_DEFAULT.vpa ? v : payee); };
 

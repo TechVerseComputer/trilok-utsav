@@ -2,7 +2,7 @@
 // Fast path: draw at once from the last copy (saved on this phone, or baked in at deploy), then refresh from the network.
 import { homeData } from '../lib/env';
 import { saveQr } from '../lib/saveqr';
-import { bi, esc, rupees, payVpa, payLink, waLink, PAY_DEFAULT } from '../lib/util';
+import { bi, esc, rupees, payVpa, payLink, qrOnly, waLink, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
@@ -74,9 +74,9 @@ function render(d: Data) {
     const upi = $('#upi-home') as HTMLAnchorElement;
     upi.href = payLink(set.upi_vpa, set.payee_name);
     document.querySelectorAll<HTMLElement>('.upi-amt').forEach((el) => (el.textContent = rupees(set.fee, el.closest('.mr') ? 'mr' : 'en')));
-    upi.hidden = false;
+    upi.hidden = qrOnly(set.upi_vpa);
     $('#vpa')!.innerHTML = esc(vpa).replace('@', '<wbr>@');   // if it must wrap, wrap before @
-    $('#vpa-row')!.hidden = false;
+    $('#vpa-row')!.hidden = qrOnly(set.upi_vpa);
     ($('#wa-share') as HTMLAnchorElement).href = waLink(`🙏 *त्रिलोक हाइट्स को.ऑ.हौ.सो.*
 वार्षिक स्नेहसंमेलन व सत्यनारायण पूजा २०२७
 
