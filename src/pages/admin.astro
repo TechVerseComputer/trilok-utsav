@@ -42,6 +42,11 @@ const nav = [
           <h1 id="page-title"></h1>
           <small class="muted" id="updated"></small>
         </header>
+        <div class="urgent" id="urgent" role="alert" hidden>
+          <span class="u-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg></span>
+          <div class="u-txt"><b id="urgent-title"></b><small id="urgent-sub"></small></div>
+          <button type="button" class="btn" id="urgent-go"><T en="Check now" mr="आता तपासा" /> →</button>
+        </div>
         <p class="alert" id="alert" role="status" hidden></p>
 
         <!-- Dashboard -->
@@ -234,6 +239,14 @@ const nav = [
   .side nav button[aria-selected='true'] { background: #fff; color: var(--brand-2); box-shadow: 0 6px 18px #0003; }
   .side svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .lbl { flex: 1; white-space: nowrap; }
+  .urgent { display: flex; align-items: center; gap: .9rem; margin-bottom: 1rem; padding: .9rem 1rem; border-radius: 18px; background: linear-gradient(120deg, #d90429, #ff5400); color: #fff; box-shadow: 0 14px 30px -14px #d90429; }
+  .urgent[hidden] { display: none; }
+  .u-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: #ffffff2e; }
+  .u-txt { display: grid; gap: .1rem; flex: 1; min-width: 0; }
+  .u-txt b { font-size: 1.05rem; }
+  .u-txt small { opacity: .92; }
+  #urgent-go { flex: none; background: #fff; color: #d90429; font-weight: 800; }
+  @media (max-width: 560px) { .urgent { flex-wrap: wrap; } #urgent-go { width: 100%; } }
   #reg-table :global(tr.grp th) { padding: .7rem .6rem; background: #fff3e6; color: var(--brand-2); font-size: .95rem; text-align: left; border-top: 2px solid #f6d9bd; }
   #reg-table :global(tr.grp .count) { display: inline-block; margin-left: .4rem; }
   .count { min-width: 1.5rem; padding: .05rem .45rem; border-radius: 999px; background: var(--brand); color: #fff; font-size: .75rem; text-align: center; }

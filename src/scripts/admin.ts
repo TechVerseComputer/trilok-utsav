@@ -23,6 +23,7 @@ const qv = (id: string) => $<HTMLInputElement>(id).value.trim().toLowerCase();
 const byId = (id: string) => members.find((m) => m.id === id);
 let myId = '';
 let photoUrls: Record<string, string> = {};   // registration photo path → signed link (1 hour)
+let remotePending = 0;   // pending UPI payments per the last minute check (see renderUrgent)
 /** Disable the form's buttons while saving, so a double click can't save twice. */
 const busy = (form: HTMLFormElement, fn: () => Promise<unknown>) => async (e: Event) => {
   e.preventDefault();
@@ -39,6 +40,7 @@ function openTab(k: string) {
   $('#page-title').innerHTML = b.querySelector('.lbl')!.innerHTML;
   $('#alert').hidden = true;
   history.replaceState(null, '', `#${b.dataset.tab}`);
+  renderUrgent();
 }
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { openTab(b.dataset.tab!); scrollTo({ top: 0 }); }));
 openTab(location.hash.slice(1));
@@ -88,9 +90,36 @@ const kpi = (en: string, mr: string, v: string | number, sub = '', c = '') => `<
 const barRow = (label: string, v: number, max: number, text: string, c = '') => `<div class="b"><span>${label}</span><b>${text}</b><i style="--w:${max ? Math.max(2, (v / max) * 100) : 0}%${c ? `;--c:${c}` : ''}"></i></div>`;
 const MODE: Record<string, [string, string]> = { cash: ['Cash in hand', 'रोख शिल्लक'], upi: ['UPI', 'UPI'], bank: ['Bank', 'बँक'], cheque: ['Cheque', 'चेक'] };
 
+// Red alert on every admin page while UPI payments wait for approval. A light check every minute
+// (count only, so forms being edited aren't redrawn) tells the admin when a new one arrives.
+const ago = (iso: string) => { const m = Math.round((Date.now() - Date.parse(iso)) / 6e4); return m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
+function renderUrgent() {
+  const pend = pays.filter((x) => x.status === 'pending'), n = Math.max(pend.length, remotePending), fresh = remotePending > pend.length;
+  const onPays = !$<HTMLElement>('[data-panel=payments]').hidden && $<HTMLSelectElement>('#pay-filter').value === 'pending';
+  $('#urgent').hidden = !n || (onPays && !fresh);
+  document.title = `${n ? `(${n}) ` : ''}Admin — Trilok Utsav`;
+  if (!n) return;
+  const oldest = pend.at(-1)?.created_at;
+  $('#urgent-title').innerHTML = fresh ? bi('New payment received!', 'नवीन पेमेंट आले आहे!') : bi(`${n} payment${n > 1 ? 's' : ''} waiting for approval`, `${n} पेमेंट मंजुरीसाठी बाकी`);
+  $('#urgent-sub').innerHTML = fresh ? bi('Tap Check now to load and verify it.', 'लोड करून तपासण्यासाठी "आता तपासा" दाबा.')
+    : bi(`${rupees(pend.reduce((t, x) => t + Number(x.amount), 0))} to verify${oldest ? ` · oldest ${ago(oldest)} ago` : ''}`, `${rupees(pend.reduce((t, x) => t + Number(x.amount), 0), 'mr')} तपासणे बाकी${oldest ? ` · सर्वात जुने ${ago(oldest)} पूर्वी` : ''}`);
+}
+$('#urgent-go').addEventListener('click', async () => {
+  if (remotePending > pays.filter((x) => x.status === 'pending').length) await refresh();
+  $<HTMLSelectElement>('#pay-filter').value = 'pending'; $<HTMLInputElement>('#pay-q').value = '';
+  openTab('payments'); renderPays(); scrollTo({ top: 0 });
+});
+setInterval(async () => {
+  if (document.hidden || $('[data-view=app]').hidden) return;
+  const { count } = await sb.from('payments').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+  if (count != null && count !== remotePending) { remotePending = count; renderUrgent(); }
+}, 60_000);
+
 function renderCounts() {
   const n: Record<string, number> = { payments: pays.filter((x) => x.status === 'pending').length, regs: regs.filter((x) => x.status === 'pending').length };
   document.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => { const v = n[el.dataset.count!]; el.hidden = !v; el.textContent = String(v ?? ''); });
+  remotePending = n.payments;
+  renderUrgent();
 }
 
 function renderDash() {
@@ -166,7 +195,7 @@ function renderPays() {
   $('#cash-member').innerHTML = members.map((x) => `<option value="${x.id}">${esc(flat(x))} — ${esc(x.full_name || x.email)}</option>`).join('');
   $<HTMLInputElement>('#cash-form [name=amount]').value ||= String(Number(set.fee ?? 1100));
 }
-$('#pay-filter').addEventListener('change', renderPays);
+$('#pay-filter').addEventListener('change', () => { renderPays(); renderUrgent(); });
 $('#pay-q').addEventListener('input', renderPays);
 $('#pay-table').addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pay]');
