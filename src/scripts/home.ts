@@ -1,6 +1,7 @@
 // Fills the home page from the database, so the admin's changes show without a rebuild.
 // Fast path: draw at once from the last copy (saved on this phone, or baked in at deploy), then refresh from the network.
 import { homeData } from '../lib/env';
+import { saveQr } from '../lib/saveqr';
 import { bi, esc, rupees, upiLink, waLink, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
@@ -71,8 +72,8 @@ function render(d: Data) {
     const vpa = set.upi_vpa || PAY_DEFAULT.vpa;
     ($('#qr') as HTMLImageElement).src = set.qr_url || PAY_DEFAULT.qr; $('#qr-frame')!.hidden = false;
     const upi = $('#upi-home') as HTMLAnchorElement;
-    upi.href = upiLink(vpa, set.payee_name, Number(set.fee), 'Trilok Utsav donation');
-    upi.querySelectorAll<HTMLElement>('.upi-amt').forEach((el) => (el.textContent = rupees(set.fee, el.closest('.mr') ? 'mr' : 'en')));
+    upi.href = upiLink(vpa, set.payee_name);
+    document.querySelectorAll<HTMLElement>('.upi-amt').forEach((el) => (el.textContent = rupees(set.fee, el.closest('.mr') ? 'mr' : 'en')));
     upi.hidden = false;
     $('#vpa')!.innerHTML = esc(vpa).replace('@', '<wbr>@');   // if it must wrap, wrap before @
     $('#vpa-row')!.hidden = false;
@@ -146,6 +147,8 @@ if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').mat
     el.addEventListener('pointerleave', () => { el.style.translate = ''; });
   });
 }
+
+$('#qr-save')?.addEventListener('click', () => saveQr(($('#qr') as HTMLImageElement).src || PAY_DEFAULT.qr));
 
 $('#vpa-copy')?.addEventListener('click', async (e) => {
   const b = e.currentTarget as HTMLElement;

@@ -1,5 +1,6 @@
 // Member page: own profile, own donation payment, own sign-ups. RLS limits every query to this user's rows.
 import { sb, configured, signIn } from '../lib/supabase';
+import { saveQr } from '../lib/saveqr';
 import { bi, esc, normalizePhone, normalizeUtr, upiLink, waLink, rupees, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
@@ -94,7 +95,8 @@ async function loadPay() {
   $('#pay-form').hidden = !canPay;
   if (canPay) {
     { const q = $<HTMLImageElement>('#qr'); q.src = set.qr_url || PAY_DEFAULT.qr; q.hidden = false; }
-    { const a = $<HTMLAnchorElement>('#upi'); a.href = upiLink(set.upi_vpa || PAY_DEFAULT.vpa, set.payee_name, Number(set.fee), `Trilok Utsav ${me.wing ? me.wing + '-' : ''}${me.flat_no}`); a.hidden = false; }
+    document.querySelectorAll<HTMLElement>('.upi-amt').forEach((el) => (el.textContent = rupees(set.fee, el.closest('.mr') ? 'mr' : 'en')));
+    { const a = $<HTMLAnchorElement>('#upi'); a.href = upiLink(set.upi_vpa || PAY_DEFAULT.vpa, set.payee_name); a.hidden = false; }
   }
 }
 
@@ -120,6 +122,8 @@ $('#rc-share').addEventListener('click', async () => {
   if (navigator.share) { try { await navigator.share({ title: 'Trilok Utsav receipt', text }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
   open(waLink(text), '_blank', 'noopener');
 });
+
+$('#qr-save').addEventListener('click', () => saveQr($<HTMLImageElement>('#qr').src || PAY_DEFAULT.qr));
 
 async function loadRegs() {
   const { data, error } = await sb.from('registrations').select('*').order('id');

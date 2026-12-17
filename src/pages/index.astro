@@ -181,12 +181,13 @@ const kinds = [
         <h2><span id="fee" class="amt">₹1,100</span> <small><T en="per flat" mr="प्रति फ्लॅट" /></small></h2>
         <p><T en="Compulsory for every flat — for this programme and the cultural events through the year." mr="प्रत्येक फ्लॅटसाठी अनिवार्य — या व वर्षभरातील सांस्कृतिक कार्यक्रमांसाठी." /></p>
         <ul class="howpay">
-          <li><T en="The QR code / scanner for the donation is given here." mr="देणगी भरण्यासाठी QR कोड / स्कॅनर येथे दिलेला आहे." /></li>
-          <li><T en="Everyone should pay ₹1,100/- through the scanner." mr="सर्वांनी ₹१,१००/- रक्कम स्कॅनरद्वारे पे करावी." /></li>
+          <li><T en="The QR code / scanner for the donation is given here. On this phone? Tap “Save QR”, then use “Scan from gallery” in GPay / PhonePe / Paytm." mr="देणगी भरण्यासाठी QR कोड / स्कॅनर येथे दिलेला आहे. याच फोनवर असाल तर “QR सेव्ह करा” दाबा आणि GPay / PhonePe / Paytm मध्ये “गॅलरीतून स्कॅन” करा." /></li>
+          <li><span class="en">Everyone should pay <b class="upi-amt">₹1,100</b>/- through the scanner — type the amount yourself in the UPI app.</span><span class="mr">सर्वांनी <b class="upi-amt">₹१,१००</b>/- रक्कम स्कॅनरद्वारे पे करावी — रक्कम UPI ॲपमध्ये स्वतः टाका.</span></li>
           <li><T en="After paying, enter the transaction ID (UTR) in the app so the committee can confirm it." mr="पेमेंट केल्यानंतर ॲपमध्ये ट्रान्झॅक्शन आयडी (UTR) नोंदवावा, म्हणजे समिती ते तपासू शकेल." /></li>
         </ul>
         <div class="paybtns">
-          <a class="btn btn-gold" id="upi-home" hidden data-magnetic><span class="en">Pay <b class="upi-amt">₹1,100</b> in UPI app</span><span class="mr">UPI ॲपने <b class="upi-amt">₹१,१००</b> भरा</span></a>
+          <a class="btn btn-gold" id="upi-home" hidden data-magnetic><T en="Open UPI app" mr="UPI ॲप उघडा" /></a>
+          <button type="button" class="btn btn-glass" id="qr-save"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg><T en="Save QR" mr="QR सेव्ह करा" /></button>
           <a class="btn btn-glass" href="/me/#pay"><T en="Submit UTR" mr="UTR नोंदवा" /> <span aria-hidden="true">→</span></a>
         </div>
         <div class="vpa" id="vpa-row" hidden>
