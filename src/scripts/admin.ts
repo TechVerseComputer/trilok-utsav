@@ -191,25 +191,46 @@ $('#pay-csv').addEventListener('click', () => {
     ...members.map((m) => { const x = pays.find((y) => y.user_id === m.id && y.status !== 'rejected'); return [flat(m), m.full_name, m.phone, m.email, paid.has(m.id) ? 'Yes' : 'No', x?.amount ?? '', x?.method ?? '', x?.utr ?? '', x?.status ?? '']; })]);
 });
 
+// Sign-ups: pick one event (or all, grouped event by event), filter by status, sort.
+const nat = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });   // A-2 before A-10
+function regRows() {
+  const f = $<HTMLSelectElement>('#reg-filter').value, st = $<HTMLSelectElement>('#reg-status').value, by = $<HTMLSelectElement>('#reg-sort').value, q = qv('#reg-q');
+  const cmp = (a: Row, b: Row) => by === 'name' ? nat(a.participant, b.participant)
+    : by === 'new' ? b.created_at.localeCompare(a.created_at) : by === 'old' ? a.created_at.localeCompare(b.created_at)
+    : nat(flat(byId(a.user_id)), flat(byId(b.user_id))) || nat(a.participant, b.participant);
+  const order = Object.keys(KINDS);
+  return regs.filter((x) => (!f || x.kind === f) && (!st || x.status === st) && has(q, x.participant, x.details, flat(byId(x.user_id)), byId(x.user_id)?.full_name))
+    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || cmp(a, b));
+}
 function renderRegs() {
-  const f = $<HTMLSelectElement>('#reg-filter').value;
-  const q = qv('#reg-q'), rows = regs.filter((x) => (!f || x.kind === f) && has(q, x.participant, x.details, flat(byId(x.user_id)), byId(x.user_id)?.full_name));
-  $('#reg-table').innerHTML = `<thead><tr><th>${bi('Type', 'प्रकार')}</th><th>${bi('Participant', 'सहभागी')}</th><th>${bi('Details', 'तपशील')}</th><th>${bi('Flat / by', 'फ्लॅट / नोंदणी')}</th><th>${bi('Status', 'स्थिती')}</th><th></th></tr></thead><tbody>${rows.map((x) => {
-    const p = byId(x.user_id);
-    return `<tr><td>${bi(KINDS[x.kind].en, KINDS[x.kind].mr)}</td><td><b>${esc(x.participant)}</b></td><td>${esc(x.details)}${x.photo ? `<br>${photoUrls[x.photo] ? `<a class="btn btn-sm" href="${esc(photoUrls[x.photo])}" target="_blank" rel="noopener">${bi('View photo', 'फोटो पहा')}</a>` : `<small class="muted">${bi('Photo (refresh to view)', 'फोटो (पाहण्यासाठी रिफ्रेश करा)')}</small>`}` : ''}</td><td>${esc(flat(p))}<br><small class="muted">${esc(p?.full_name)} ${esc(p?.phone)}</small></td><td>${pill(x.status)}</td>
+  // event dropdown shows how many (not rejected) entries each event has
+  const live = regs.filter((x) => x.status !== 'rejected');
+  $<HTMLSelectElement>('#reg-filter').querySelectorAll('option').forEach((o) => {
+    const k = KINDS[o.value], n = o.value ? live.filter((x) => x.kind === o.value).length : live.length;
+    o.textContent = `${k ? `${k.en} / ${k.mr}` : 'All events / सर्व'} (${n})`;
+  });
+  const rows = regRows(), groups = Object.keys(KINDS).filter((k) => rows.some((x) => x.kind === k));
+  $('#reg-table').innerHTML = `<thead><tr><th>#</th><th>${bi('Participant', 'सहभागी')}</th><th>${bi('Details', 'तपशील')}</th><th>${bi('Flat / by', 'फ्लॅट / नोंदणी')}</th><th>${bi('Status', 'स्थिती')}</th><th></th></tr></thead><tbody>${groups.map((k) => {
+    const list = rows.filter((x) => x.kind === k);
+    return `<tr class="grp"><th colspan="6">${bi(KINDS[k].en, KINDS[k].mr)} <span class="count">${list.length}</span></th></tr>` + list.map((x, i) => {
+      const p = byId(x.user_id);
+      return `<tr><td class="muted">${i + 1}</td><td><b>${esc(x.participant)}</b><br><small class="muted">${day(x.created_at)}</small></td><td>${esc(x.details)}${x.photo ? `<br>${photoUrls[x.photo] ? `<a class="btn btn-sm" href="${esc(photoUrls[x.photo])}" target="_blank" rel="noopener">${bi('View photo', 'फोटो पहा')}</a>` : `<small class="muted">${bi('Photo (refresh to view)', 'फोटो (पाहण्यासाठी रिफ्रेश करा)')}</small>`}` : ''}</td><td>${esc(flat(p))}<br><small class="muted">${esc(p?.full_name)} ${esc(p?.phone)}</small></td><td>${pill(x.status)}</td>
       <td>${x.status !== 'approved' ? `<button class="btn btn-sm" data-reg="approved" data-id="${x.id}">${bi('Confirm', 'निश्चित')}</button>` : ''}${x.status !== 'rejected' ? `<button class="btn btn-sm btn-danger" data-reg="rejected" data-id="${x.id}">${bi('Reject', 'नाकारा')}</button>` : ''}</td></tr>`;
-  }).join('') || `<tr><td colspan="6" class="muted">${bi('No sign-ups yet.', 'अजून नावनोंदणी नाही.')}</td></tr>`}</tbody>`;
+    }).join('');
+  }).join('') || `<tr><td colspan="6" class="muted">${bi('No sign-ups here.', 'येथे नावनोंदणी नाही.')}</td></tr>`}</tbody>`;
 }
 $('#reg-filter').addEventListener('change', renderRegs);
 $('#reg-q').addEventListener('input', renderRegs);
+$('#reg-status').addEventListener('change', renderRegs);
+$('#reg-sort').addEventListener('change', renderRegs);
 $('#reg-table').addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-reg]');
   if (!b) return;
   const { error } = await sb.from('registrations').update({ status: b.dataset.reg }).eq('id', b.dataset.id!);
   error ? sayErr(error) : refresh();
 });
-$('#reg-csv').addEventListener('click', () => download('trilok-signups.csv', [['Type', 'Participant', 'Details', 'Photo', 'Flat', 'Registered by', 'Phone', 'Status'],
-  ...regs.map((x) => { const p = byId(x.user_id); return [KINDS[x.kind].en, x.participant, x.details, x.photo ? 'Yes' : '', flat(p), p?.full_name, p?.phone, x.status]; })]));
+$('#reg-csv').addEventListener('click', () => download(`trilok-signups${$<HTMLSelectElement>('#reg-filter').value ? '-' + $<HTMLSelectElement>('#reg-filter').value : ''}.csv`, [['Type', 'Participant', 'Details', 'Photo', 'Flat', 'Registered by', 'Phone', 'Status'],
+  ...regRows().map((x) => { const p = byId(x.user_id); return [KINDS[x.kind].en, x.participant, x.details, x.photo ? 'Yes' : '', flat(p), p?.full_name, p?.phone, x.status]; })]));
 
 const KIND_NAMES: Record<string, [string, string]> = { schedule: ['Schedule', 'कार्यक्रम'], game: ['Games', 'खेळ'], rule: ['Rules', 'नियम'], notice: ['Notices', 'सूचना'] };
 function renderItems() {

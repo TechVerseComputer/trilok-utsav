@@ -144,7 +144,9 @@ const nav = [
         <section data-panel="regs" class="card" hidden>
           <div class="bar">
             <input type="search" id="reg-q" placeholder="Search name, flat / शोधा" />
-            <select id="reg-filter"><option value="">All / सर्व</option>{Object.entries(KINDS).map(([k, v]) => <option value={k}>{v.en} / {v.mr}</option>)}</select>
+            <select id="reg-filter" aria-label="Event / कार्यक्रम"><option value="">All events / सर्व</option>{Object.entries(KINDS).map(([k, v]) => <option value={k}>{v.en} / {v.mr}</option>)}</select>
+            <select id="reg-status" aria-label="Status / स्थिती"><option value="">Any status / सर्व स्थिती</option><option value="pending">To check / तपासणी बाकी</option><option value="approved">Confirmed / निश्चित</option><option value="rejected">Rejected / नाकारले</option></select>
+            <select id="reg-sort" aria-label="Sort / क्रम"><option value="flat">Sort: Flat / फ्लॅट</option><option value="name">Sort: Name / नाव</option><option value="new">Sort: Newest / नवीन</option><option value="old">Sort: Oldest / जुने</option></select>
             <button class="btn btn-sm" id="reg-csv" type="button"><T en="Export CSV" mr="CSV डाउनलोड" /></button>
           </div>
           <div class="table-wrap"><table id="reg-table"></table></div>
@@ -232,6 +234,8 @@ const nav = [
   .side nav button[aria-selected='true'] { background: #fff; color: var(--brand-2); box-shadow: 0 6px 18px #0003; }
   .side svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .lbl { flex: 1; white-space: nowrap; }
+  #reg-table :global(tr.grp th) { padding: .7rem .6rem; background: #fff3e6; color: var(--brand-2); font-size: .95rem; text-align: left; border-top: 2px solid #f6d9bd; }
+  #reg-table :global(tr.grp .count) { display: inline-block; margin-left: .4rem; }
   .count { min-width: 1.5rem; padding: .05rem .45rem; border-radius: 999px; background: var(--brand); color: #fff; font-size: .75rem; text-align: center; }
   .refresh { border: 1px solid #ffffff40; background: transparent; color: #fff; border-radius: 12px; padding: .55rem; font: 650 .85rem var(--font); cursor: pointer; }
   .refresh:hover { background: #ffffff1a; }
