@@ -120,7 +120,7 @@ const kinds = [
     </template>
     <dialog class="pd" id="prog-dlg" aria-labelledby="pd-title">
       <form method="dialog"><button class="pd-x" aria-label="Close / बंद करा">✕</button></form>
-      <img id="pd-img" alt="" width="384" height="466" />
+      <img id="pd-img" alt="" width="465" height="594" />
       <div class="pd-txt">
         <span class="pd-time" id="pd-time"></span>
         <h3 id="pd-title"></h3>
@@ -297,7 +297,7 @@ const kinds = [
   .closing .sign { margin-top: 1.2rem; color: var(--brand-2); }
   .howpay { margin: .2rem 0 1.2rem; padding-left: 1.1rem; display: grid; gap: .35rem; line-height: 1.6; }
 
-  /* ── Programme cards (artwork from docs/art/programme-cards.webp) ── */
+  /* ── Programme cards (artwork from docs/art/programme-cards-2.webp) ── */
   .hint { margin: .2rem 0 0; }
   .pgrid { list-style: none; padding: 0; margin: 1.5rem 0 0; display: grid; gap: 1.6rem 1.2rem; grid-template-columns: repeat(auto-fill, minmax(min(46%, 230px), 1fr)); }
   .pgrid :global(.pc button) { position: relative; display: grid; justify-items: center; gap: .4rem; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; text-align: center;
@@ -306,7 +306,7 @@ const kinds = [
   .pgrid :global(.pc button:hover img), .pgrid :global(.pc button:focus-visible img) { transform: translateY(-8px) scale(1.04) rotate(-1deg); filter: drop-shadow(0 22px 26px #ff006e66) saturate(1.15); }
   .pgrid :global(.pc-time) { margin-top: -.9rem; position: relative; padding: .2rem .8rem; border-radius: 999px; background: var(--grad); color: #fff; font-weight: 800; font-size: .85rem; box-shadow: 0 8px 18px -8px #ff006e; white-space: nowrap; }
   .pgrid :global(.pc-title) { font-weight: 800; font-size: 1.05rem; line-height: 1.3; }
-  .pgrid :global(.pc-ph) { display: grid; place-items: center; width: 100%; aspect-ratio: 384 / 466; border-radius: 40% 40% 18px 18px / 18% 18% 18px 18px; background: var(--grad-royal); border: 6px solid var(--gold); }
+  .pgrid :global(.pc-ph) { display: grid; place-items: center; width: 100%; aspect-ratio: 465 / 594; border-radius: 40% 40% 18px 18px / 18% 18% 18px 18px; background: var(--grad-royal); border: 6px solid var(--gold); }
   .pgrid :global(.pc-ph img) { width: 55%; }
   @keyframes bob-card { 50% { translate: 0 -6px; } }
 

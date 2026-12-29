@@ -22,8 +22,8 @@ const show = (at: string) => { eventAt = at; tick(); };
 tick();
 setInterval(tick, 30_000);
 
-/** Artwork (public/programme/N.webp) and emoji for a schedule item, guessed from its title. Order matters: "Dance & Singing Prizes" is a prize. */
-const ART: [RegExp, number, string][] = [[/elder|senior|75|ज्येष्ठ/i, 11, '🙏'], [/flag/i, 1, '🇮🇳'], [/puja|aarti|pooja/i, 2, '🙏'], [/game/i, 3, '🎯'], [/haldi|kunku/i, 4, '🌺'], [/lucky|draw/i, 5, '🎁'],
+/** Artwork (public/programme/bN.webp) and emoji for a schedule item, guessed from its title. Order matters: "Dance & Singing Prizes" is a prize. */
+const ART: [RegExp, number, string][] = [[/elder|senior|75|ज्येष्ठ/i, 9, '🙏'], [/flag/i, 1, '🇮🇳'], [/puja|aarti|pooja/i, 2, '🙏'], [/game/i, 3, '🎯'], [/haldi|kunku/i, 4, '🌺'], [/lucky|draw/i, 5, '🎁'],
   [/prize|award|felicit|winner/i, 7, '🏆'], [/cultur|bhakti|sing|song|music|dance/i, 6, '🎶'], [/prasad|food|lunch|dinner/i, 8, '🍽️']];
 const art = (x: Row) => ART.find(([r]) => r.test(`${x.title_en} ${x.title_mr}`));
 
@@ -33,7 +33,7 @@ const dlg = $('#prog-dlg') as HTMLDialogElement;
 const openItem = (i: number) => {
   const x = schedule[i], a = art(x);
   const img = $('#pd-img') as HTMLImageElement;
-  img.hidden = !a; if (a) img.src = `/programme/${a[1]}.webp`;
+  img.hidden = !a; if (a) img.src = `/programme/b${a[1]}.webp`;
   $('#pd-time')!.textContent = x.at_time ?? '';
   $('#pd-time')!.hidden = !x.at_time;
   $('#pd-title')!.innerHTML = bi(x.title_en, x.title_mr);
@@ -106,7 +106,7 @@ ${location.origin}/
       box.innerHTML = list.map((x, i) => {
         const a = art(x);
         return `<li class="pc reveal" style="--i:${i}"><button type="button" data-i="${i}">
-          ${a ? `<img src="/programme/${a[1]}.webp" alt="" width="384" height="466" loading="lazy" />` : `<span class="pc-ph" aria-hidden="true"><img src="/icons/icon-192.png" alt="" width="192" height="192" loading="lazy" /></span>`}
+          ${a ? `<img src="/programme/b${a[1]}.webp" alt="" width="465" height="594" loading="lazy" />` : `<span class="pc-ph" aria-hidden="true"><img src="/icons/icon-192.png" alt="" width="192" height="192" loading="lazy" /></span>`}
           ${x.at_time ? `<span class="pc-time">${esc(x.at_time)}</span>` : ''}
           <span class="pc-title">${bi(x.title_en, x.title_mr)}</span></button></li>`;
       }).join('') || `<li class="muted">${bi('Schedule coming soon.', 'वेळापत्रक लवकरच.')}</li>`;
