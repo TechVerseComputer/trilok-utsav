@@ -140,7 +140,7 @@ const kinds = [
     <div class="grid kinds">
       {kinds.map(([key, en, mr, den, dmr], i) => (
         <a class:list={['kind', `k${i + 1}`, 'reveal']} href={`/me/?kind=${key}#signup`} data-tilt>
-          <img src={`/signup/${key === 'elder' ? 7 : i + 1}.webp`} alt="" width="300" height="340" loading="lazy" />
+          <img src={`/signup/${key === 'elder' ? 8 : i + 1}.webp`} alt="" width="300" height="340" loading="lazy" />
           <div class="kt">
             <h3><T en={en} mr={mr} /></h3>
             <p><T en={den} mr={dmr} /></p>
@@ -353,7 +353,7 @@ const kinds = [
   .k3 { background: linear-gradient(135deg, #3164f7, #5e37ed 45%, #510474); }
   .k4 { background: linear-gradient(135deg, #03bf99, #02aeb6 45%, #00396c); }
   .k5 { background: linear-gradient(135deg, #f5a300, #d1430a 50%, #7a0c2e); grid-column: 1 / -1; }
-  .k5 img { object-position: right center; height: calc(100% - 1.6rem); right: .5rem; width: 42%; bottom: .8rem; -webkit-mask-image: none; mask-image: none; }
+  .k5 img { object-position: right bottom; height: 96%; bottom: -14px; right: .5rem; -webkit-mask-image: none; mask-image: none; } /* sits below the edge so the float never shows its cut base */
 
   /* ── Content cards from the admin ── */
   .grid[data-kind] { margin-top: 1.5rem; }
