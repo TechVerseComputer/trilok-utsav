@@ -1,11 +1,12 @@
 // Admin panel. Every write is allowed only for profiles.role = 'admin' (RLS in docs/schema.sql), so hiding this page isn't the security.
 import { sb, configured, signIn } from '../lib/supabase';
-import { bi, esc, rupees, toCsv, waLink, normalizeFlat, digits, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
+import { bi, esc, rupees, toCsv, waLink, normalizeFlat, normalizeUtr, digits, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
 import { fromLedger, fromPayments, book, summary, perDay, istDate, cleanHead, voucherSlips, CATEGORIES, DONATION, type Entry } from '../lib/ledger';
 
 type Row = Record<string, any>;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
-const say = (en: string, mr = en, good = false) => { const a = $(document.querySelector('[data-view=app]')!.hasAttribute('hidden') ? '#alert-denied' : '#alert'); a.innerHTML = bi(en, mr); a.className = good ? 'alert ok' : 'alert'; a.hidden = false; };
+let sayTimer = 0;
+const say = (en: string, mr = en, good = false) => { const a = $(document.querySelector('[data-view=app]')!.hasAttribute('hidden') ? '#alert-denied' : '#alert'); a.innerHTML = bi(en, mr); a.className = good ? 'alert ok' : 'alert'; a.hidden = false; clearTimeout(sayTimer); if (good) sayTimer = window.setTimeout(() => (a.hidden = true), 6000); };
 const sayErr = (e: { message: string }) => say(e.message);
 const show = (v: string) => document.querySelectorAll<HTMLElement>('[data-view]').forEach((el) => (el.hidden = el.dataset.view !== v));
 const pill = (s: string) => `<span class="pill ${s}">${bi(...(STATUS[s] ?? [s, s]))}</span>`;
@@ -247,16 +248,20 @@ $('#pay-table').addEventListener('click', async (e) => {
 });
 const cashForm = $<HTMLFormElement>('#cash-form');
 cashForm.addEventListener('submit', busy(cashForm, async () => {
-  const fd = new FormData(cashForm), who = String(fd.get('user_id')), amt = Number(fd.get('amount'));
+  const fd = new FormData(cashForm), who = String(fd.get('user_id')), amt = Number(fd.get('amount')), upi = fd.get('method') === 'upi', utr = upi ? normalizeUtr(String(fd.get('utr'))) : null;
+  if (upi && !utr) return say('Enter the full 12-digit transaction ID (UTR) of the UPI payment.', 'UPI पेमेंटचा पूर्ण १२ अंकी ट्रान्झॅक्शन आयडी (UTR) टाका.');
   const m = byId(who), d = donations();
-  if (d.pending(m) && !confirm(`Flat ${flat(m)} has a UPI payment waiting for check. Add this cash as well?\n\nया फ्लॅटचे UPI पेमेंट तपासणीसाठी बाकी आहे. तरीही रोख नोंदवायची?`)) return;
+  if (d.pending(m) && !confirm(`Flat ${flat(m)} has a UPI payment waiting for check. Add this ${upi ? 'UPI payment' : 'cash'} as well?\n\nया फ्लॅटचे UPI पेमेंट तपासणीसाठी बाकी आहे. तरीही ही ${upi ? 'UPI' : 'रोख'} देणगी नोंदवायची?`)) return;
   if (amt > d.due(m) && !confirm(`Flat ${flat(m)} has only ${rupees(d.due(m))} due. Record ${rupees(amt)} anyway?\n\nया फ्लॅटची बाकी फक्त ${rupees(d.due(m))} आहे. तरीही ${rupees(amt)} नोंदवायचे?`)) return;
-  const { error } = await sb.from('payments').insert({ user_id: who, amount: amt, method: 'cash', status: 'verified', verified_at: new Date().toISOString() });
+  const { error } = await sb.from('payments').insert({ user_id: who, amount: amt, method: upi ? 'upi' : 'cash', utr, status: 'verified', verified_at: new Date().toISOString() });
+  if (error?.message.includes('payments_utr')) return say('This UTR is already in the list. Search for it above; if it is waiting for check, press Verify there.', 'हा UTR आधीच यादीत आहे. वर शोधा; तपासणी बाकी असेल तर तिथे "निश्चित" दाबा.');
   if (error) return sayErr(error);
-  cashForm.reset();
-  say('Cash payment saved.', 'रोख देणगी जतन झाली.', true);
+  cashForm.reset(); cashMethod();
+  say('Donation saved.', 'देणगी जतन झाली.', true);
   await refresh();
 }));
+const cashMethod = () => { const upi = $<HTMLSelectElement>('#cash-method').value === 'upi'; $('#cash-utr').hidden = $('#cash-utr-hint').hidden = !upi; $<HTMLInputElement>('#cash-form [name=utr]').required = upi; };
+$('#cash-method').addEventListener('change', cashMethod);
 // picking a member fills in what the flat still owes
 $('#cash-member').addEventListener('change', () => { const m = byId($<HTMLSelectElement>('#cash-member').value); if (m) $<HTMLInputElement>('#cash-form [name=amount]').value = String(donations().due(m) || Number(set.fee)); });
 $('#pay-csv').addEventListener('click', () => {

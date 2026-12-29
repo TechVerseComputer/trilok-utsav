@@ -86,12 +86,15 @@ const nav = [
           </div>
           <div class="table-wrap"><table id="pay-table"></table></div>
           <form class="form inline" id="cash-form">
-            <h3><T en="Record a cash donation" mr="रोख देणगी नोंदवा" /></h3>
+            <h3><T en="Record a donation (cash or UPI)" mr="देणगी नोंदवा (रोख किंवा UPI)" /></h3>
             <div class="row2">
               <label><T en="Member" mr="सभासद" /><select name="user_id" required id="cash-member"></select></label>
               <label><T en="Amount (₹)" mr="रक्कम (₹)" /><input name="amount" type="number" min="1" step="1" required /></label>
+              <label><T en="Received by" mr="कशी मिळाली" /><select name="method" id="cash-method"><option value="cash">Cash / रोख</option><option value="upi">UPI</option></select></label>
+              <label id="cash-utr" hidden><T en="Transaction ID (UTR)" mr="ट्रान्झॅक्शन आयडी (UTR)" /><input name="utr" autocomplete="off" placeholder="412345678901" /></label>
             </div>
-            <button class="btn btn-primary"><T en="Save cash donation" mr="रोख देणगी जतन करा" /></button>
+            <p class="muted" id="cash-utr-hint" hidden><T en="For a member who paid by UPI but did not enter the UTR. Check that the money is in the bank first." mr="सभासदाने UPI ने पैसे भरले पण UTR नोंदवला नाही तेव्हा वापरा. आधी बँकेत रक्कम आल्याची खात्री करा." /></p>
+            <button class="btn btn-primary"><T en="Save donation" mr="देणगी जतन करा" /></button>
           </form>
         </section>
 
@@ -297,6 +300,7 @@ const nav = [
   .bar.tight { margin: 0; }
   .bar select, .bar input[type='search'] { width: auto; }
   .bar input[type='search'] { flex: 1 1 220px; }
+  #alert { position: sticky; top: 76px; z-index: 5; box-shadow: var(--shadow-lg); }   /* messages stay in view: the forms are at the bottom of long lists */
   .inline { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
   td :global(.btn) { margin: .1rem; }
   .row4 { display: grid; gap: .8rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
