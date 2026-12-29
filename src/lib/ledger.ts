@@ -32,6 +32,26 @@ export function fromPayments(pays: Row[], label: (userId: string) => string, fee
 /** Round to paise: plain JS sums drift (0.1 + 0.2). */
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+/** A head typed as "decoration " joins the existing "Decoration" instead of starting a second one. */
+export const cleanHead = (typed: string, used: string[]) => {
+  const t = typed.trim().replace(/\s+/g, ' ');
+  return used.find((c) => c.toLowerCase() === t.toLowerCase()) ?? t;
+};
+
+/** Likely slips in a voucher about to be saved, as [English, Marathi] warnings to confirm. `others` = the book without this voucher. */
+export function voucherSlips(v: Pick<Entry, 'date' | 'kind' | 'amount' | 'party' | 'mode'>, others: Entry[], today: string): [string, string][] {
+  const out: [string, string][] = [], who = (s: string) => s.trim().toLowerCase(), rs = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+  if (v.date > today) out.push(['The date is in the future.', 'तारीख पुढची आहे.']);
+  if (Date.parse(today) - Date.parse(v.date) > 180 * 864e5) out.push(['The date is more than 6 months old.', 'तारीख ६ महिन्यांपेक्षा जुनी आहे.']);
+  if (others.some((e) => !e.auto && e.kind === v.kind && e.date === v.date && e.amount === v.amount && who(e.party) === who(v.party)))
+    out.push(['The same entry (date, name, amount) is already in the book.', 'हीच नोंद (तारीख, नाव, रक्कम) आधीच हिशोबात आहे.']);
+  const left = book(others, {}).closing;
+  if (v.kind === 'expense' && v.amount > left) out.push([`This is more than the balance left (${rs(left)}).`, `ही रक्कम शिल्लक रकमेपेक्षा (${rs(left)}) जास्त आहे.`]);
+  const cash = summary(others).byMode.cash ?? 0;
+  if (v.kind === 'expense' && v.mode === 'cash' && v.amount <= left && v.amount > cash) out.push([`This is more than the cash in hand (${rs(cash)}). Was it paid by UPI or bank?`, `ही रक्कम हातातील रोख रकमेपेक्षा (${rs(cash)}) जास्त आहे. UPI किंवा बँकेने दिली होती का?`]);
+  return out;
+}
+
 /** Oldest first; same day keeps a stable order. */
 export const sortEntries = (e: Entry[]) => [...e].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key, 'en', { numeric: true }));   // voucher 2 before voucher 10
 

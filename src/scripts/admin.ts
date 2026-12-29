@@ -1,7 +1,7 @@
 // Admin panel. Every write is allowed only for profiles.role = 'admin' (RLS in docs/schema.sql), so hiding this page isn't the security.
 import { sb, configured, signIn } from '../lib/supabase';
-import { bi, esc, rupees, toCsv, waLink, normalizeFlat, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
-import { fromLedger, fromPayments, book, summary, perDay, istDate, CATEGORIES, type Entry } from '../lib/ledger';
+import { bi, esc, rupees, toCsv, waLink, normalizeFlat, digits, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
+import { fromLedger, fromPayments, book, summary, perDay, istDate, cleanHead, voucherSlips, CATEGORIES, DONATION, type Entry } from '../lib/ledger';
 
 type Row = Record<string, any>;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -27,6 +27,7 @@ let remotePending = 0;   // pending UPI payments per the last minute check (see 
 /** Disable the form's buttons while saving, so a double click can't save twice. */
 const busy = (form: HTMLFormElement, fn: () => Promise<unknown>) => async (e: Event) => {
   e.preventDefault();
+  $('#alert').hidden = true;   // an old "saved" message must not look like the answer to this one
   const btns = form.querySelectorAll('button');
   btns.forEach((b) => (b.disabled = true));
   try { await fn(); } finally { btns.forEach((b) => (b.disabled = false)); }
@@ -230,8 +231,10 @@ $('#pay-table').addEventListener('click', async (e) => {
   if (b.dataset.pay === 'amount') {   // money really received differs from the entry: save that amount as verified
     const x = pays.find((y) => String(y.id) === b.dataset.id)!, typed = prompt(`Amount received from ${flat(byId(x.user_id))} (₹) / प्रत्यक्ष मिळालेली रक्कम:`, String(Number(x.amount)));
     if (typed === null) return;
-    const amount = Number(typed.replace(/[₹,\s]/g, ''));
+    const amount = Number(digits(typed).replace(/[₹,\s]/g, '')), m = byId(x.user_id);
     if (!(amount > 0) || Math.round(amount * 100) !== Number((amount * 100).toFixed(6))) return say('Enter a correct amount, e.g. 500.', 'योग्य रक्कम टाका, उदा. 500.');
+    const room = Number(set.fee) - donations().paid(m) + (x.status === 'verified' ? Number(x.amount) : 0);   // what the flat owed before this payment
+    if (amount > room && !confirm(`${rupees(amount)} is more than flat ${flat(m)} has to pay (${rupees(Math.max(0, room))}). Save anyway?\n\n${rupees(amount)} ही रक्कम बाकीपेक्षा जास्त आहे. तरीही जतन करायची?`)) return;
     const { error } = await sb.from('payments').update({ amount, status: 'verified', note: null, verified_at: x.verified_at ?? new Date().toISOString() }).eq('id', x.id);
     return error ? sayErr(error) : refresh();
   }
@@ -395,6 +398,7 @@ $('#mem-table').addEventListener('click', async (e) => {
     return refresh();
   }
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-role]');
+  if (b?.dataset.id === myId) return say('You cannot remove your own admin access. Ask another admin.', 'स्वतःचा ॲडमिन अधिकार काढता येत नाही. दुसऱ्या ॲडमिनला सांगा.');
   if (!b || !confirm('Change this member\'s role? / भूमिका बदलायची?')) return;
   const { error } = await sb.from('profiles').update({ role: b.dataset.role }).eq('id', b.dataset.id!);
   error ? sayErr(error) : refresh();
@@ -404,6 +408,7 @@ $('#mem-table').addEventListener('click', async (e) => {
 const vf = $<HTMLFormElement>('#voucher-form');
 const vEl = (n: string) => vf.elements.namedItem(n) as HTMLInputElement;
 const vKind = () => (vf.querySelector<HTMLInputElement>('[name=kind]:checked')!.value as 'income' | 'expense');
+const headsUsed = () => [...new Set([...CATEGORIES.income, ...CATEGORIES.expense, ...ledger.map((x) => x.category as string)])];
 const fillCats = () => { $('#v-cats').innerHTML = CATEGORIES[vKind()].filter((c) => c !== CATEGORIES.income[0]).map((c) => `<option value="${esc(c)}">`).join(''); };
 vf.querySelectorAll('[name=kind]').forEach((r) => r.addEventListener('change', fillCats));
 const resetVoucher = () => { setTimeout(() => { vEl('id').value = ''; vEl('on_date').value = istDate(new Date().toISOString()); $('#v-head').innerHTML = bi('New voucher', 'नवीन व्हाउचर'); fillCats(); }); };
@@ -412,7 +417,10 @@ resetVoucher();
 vf.addEventListener('submit', busy(vf, async () => {
   if (!ledgerReady) return say('Run docs/migrations/002-ledger.sql in Supabase first.', 'आधी Supabase मध्ये docs/migrations/002-ledger.sql चालवा.');
   const fd = Object.fromEntries(new FormData(vf)) as Record<string, string>;
-  const row = { kind: fd.kind, on_date: fd.on_date, category: fd.category.trim(), party: fd.party.trim() || null, mode: fd.mode, amount: Number(fd.amount), ref: fd.ref.trim() || null, note: fd.note.trim() || null };
+  const row = { kind: fd.kind, on_date: fd.on_date, category: cleanHead(fd.category, headsUsed()), party: fd.party.trim() || null, mode: fd.mode, amount: Number(fd.amount), ref: fd.ref.trim() || null, note: fd.note.trim() || null };
+  if (row.category === DONATION) return say('Flat donations are added by themselves from the Donations page. Record cash there, or it will be counted twice.', 'फ्लॅटची देणगी "देणगी" पानावरून आपोआप येते. रोख तिथेच नोंदवा, नाहीतर दोनदा मोजली जाईल.');
+  const slips = voucherSlips({ date: row.on_date, kind: row.kind as 'income' | 'expense', amount: row.amount, party: row.party ?? '', mode: row.mode }, entries().filter((x) => x.key !== `l${fd.id}`), istDate(new Date().toISOString()));
+  if (slips.length && !confirm(`${slips.map((s) => s.join('\n')).join('\n\n')}\n\nSave anyway? / तरीही जतन करायचे?`)) return;
   const { error } = fd.id ? await sb.from('ledger').update(row).eq('id', fd.id) : await sb.from('ledger').insert(row);
   if (error) return sayErr(error);
   vf.reset();
@@ -431,7 +439,7 @@ function renderAccounts() {
   $('#ledger-missing').hidden = ledgerReady;
   // Head filter: ready-made heads + any custom ones used; keep the current choice
   const sel = $<HTMLSelectElement>('#f-cat'), cur = sel.value;
-  const cats = [...new Set([...CATEGORIES.income, ...CATEGORIES.expense, ...ledger.map((x) => x.category as string)])];
+  const cats = headsUsed();
   sel.innerHTML = `<option value="">All / सर्व</option>` + cats.map((c) => `<option>${esc(c)}</option>`).join('');
   sel.value = cur;
   const all = entries(), b = book(all, filt()), { byMode, byCategory } = summary(all), whole = book(all, {});

@@ -7,23 +7,29 @@ export const esc = (s: unknown) =>
 /** Both languages in one go; CSS shows the one the visitor picked (html.mr). Inputs are escaped. */
 export const bi = (en: unknown, mr: unknown = en) => `<span class="en">${esc(en)}</span><span class="mr">${esc(mr)}</span>`;
 
+/** १०१ → 101: Marathi keyboards type Devanagari digits. */
+export const digits = (s: string) => s.replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 0x966));
+
 /** Indian mobile → +91XXXXXXXXXX, or null. */
 export function normalizePhone(input: string): string | null {
-  const d = input.replace(/[\s\-()]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '');
+  const d = digits(input).replace(/[\s\-()]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '');
   return /^[6-9]\d{9}$/.test(d) ? `+91${d}` : null;
 }
 
-/** One spelling per flat, so "A-101", "a 101" and wing A + 101 all count as the same flat. */
+/** One spelling per flat, so "A-101", "a 101", "Wing A 0101", "101-A" and wing A + 101 all count as the same flat. */
 export function normalizeFlat(wing: string, flatNo: string): { wing: string | null; flat_no: string } {
-  const w = wing.trim().toUpperCase().replace(/\s*(WING|विंग)$/, ''), f = flatNo.trim().toUpperCase().replace(/^(FLAT|ROOM)\s*(NO\.?)?\s*/, '');
-  const m = f.match(/^([A-Z]{1,3})[\s\-/]*(\d+[A-Z]?)$/);
-  return m && (!w || w === m[1]) ? { wing: m[1], flat_no: m[2] } : { wing: w || null, flat_no: f };
+  const tidy = (s: string) => digits(s).toUpperCase().replace(/WING|विंग/g, ' ').replace(/^[\s\-.:#]+|[\s\-.:]+$/g, '');
+  const w = tidy(wing), f = tidy(flatNo).replace(/^(FLAT|ROOM|फ्लॅट|रूम)?[\s\-.]*((NO|नं|क्र)(?![A-Z]))?[\s.\-:#]*/, '').replace(/^0+(?=\d)/, '');
+  const m = f.match(/^([A-Z]{1,3})[\s\-/]*0*(\d+[A-Z]?)$/), r = f.match(/^(\d+)[\s\-/]+([A-Z]{1,3})$/);   // A-101, or 101-A
+  const [fw, no] = m ? [m[1], m[2]] : r ? [r[2], r[1]] : [];
+  return fw && (!w || w === fw) ? { wing: fw, flat_no: no! } : { wing: w || null, flat_no: f };
 }
 
-/** UPI transaction ID (UTR): letters/digits, 6–35 long (matches the DB check). */
+/** UPI transaction ID (UTR): letters/digits, 6–35 long (matches the DB check). A number shorter than 12 digits is a
+ *  mobile number, an amount or a UTR with a digit missing, so it is refused; "UTR No:" pasted in front is dropped. */
 export function normalizeUtr(input: string): string | null {
-  const u = input.replace(/\s/g, '').toUpperCase();
-  return /^[A-Z0-9]{6,35}$/.test(u) ? u : null;
+  const u = digits(input).replace(/\s/g, '').toUpperCase().replace(/^(UPI|UTR|REFERENCE|REF|RRN|TRANSACTION|TXN|NUMBER|NO|ID|[.:#-])+(?=\d{12}$)/, '');
+  return /^[A-Z0-9]{6,35}$/.test(u) && !/^\d{1,11}$/.test(u) ? u : null;
 }
 
 /** upi:// link that opens any UPI app with payee, amount and note filled in. */

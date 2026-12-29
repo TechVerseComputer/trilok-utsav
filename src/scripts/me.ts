@@ -136,9 +136,11 @@ $('#rc-share').addEventListener('click', async () => {
 
 $('#qr-save').addEventListener('click', () => saveQr($<HTMLImageElement>('#qr').src || PAY_DEFAULT.qr));
 
+let myRegs: Row[] = [];
 async function loadRegs() {
   const { data, error } = await sb.from('registrations').select('*').eq('user_id', uid).order('id');
   if (error) return sayErr(error);
+  myRegs = data;
   $('#mine').innerHTML = data.map((r) => `<li><span>${bi(KINDS[r.kind].en, KINDS[r.kind].mr)}:</span> <b>${esc(r.participant)}</b> ${r.photo ? `<span class="pill">${bi('Photo ✓', 'फोटो ✓')}</span>` : ''} ${pill(r.status)}
     ${r.status === 'pending' ? `<button class="btn btn-sm btn-danger" data-del="${r.id}" type="button">${bi('Remove', 'काढा')}</button>` : ''}
     ${r.details ? `<small>${esc(r.details)}</small>` : ''}</li>`).join('');
@@ -173,7 +175,7 @@ $('#utr-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.target as HTMLFormElement;
   const utr = normalizeUtr(String(new FormData(form).get('utr')));
-  if (!utr) return say('Enter the transaction ID exactly as shown in your UPI app.', 'UPI ॲपमध्ये दिसतो तसाच ट्रान्झॅक्शन आयडी टाका.');
+  if (!utr) return say('Enter the full 12-digit transaction ID (UTR) shown in your UPI app, not your mobile number or the amount.', 'UPI ॲपमध्ये दिसणारा पूर्ण १२ अंकी ट्रान्झॅक्शन आयडी (UTR) टाका; मोबाईल नंबर किंवा रक्कम नको.');
   const { error } = await sb.from('payments').insert({ utr, amount: due });
   if (error) return error.message.includes('payments_utr') ? say('This transaction ID is already used.', 'हा ट्रान्झॅक्शन आयडी आधीच वापरला आहे.') : sayErr(error);
   form.reset();
@@ -187,6 +189,8 @@ $('#reg-form').addEventListener('submit', async (e) => {
   if (!profileDone()) return say('Save your profile first.', 'आधी तुमची माहिती जतन करा.');
   const fd = new FormData(form), btn = form.querySelector('button')!;
   if (!String(fd.get('participant')).trim()) return say('Enter the name.', 'नाव टाका.');
+  const same = (s: unknown) => String(s).trim().replace(/\s+/g, ' ').toLowerCase();
+  if (myRegs.some((r) => r.kind === fd.get('kind') && r.status !== 'rejected' && same(r.participant) === same(fd.get('participant')))) return say('This name is already registered for this event.', 'या कार्यक्रमासाठी हे नाव आधीच नोंदवले आहे.');
   const file = fd.get('kind') === 'felicitation' ? photo.files?.[0] : undefined;
   btn.disabled = true;
   try {

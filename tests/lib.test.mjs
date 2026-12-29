@@ -17,11 +17,18 @@ assert.equal(normalizePhone('+91 98765-43210'), '+919876543210');
 assert.equal(normalizePhone('12345'), null);
 assert.equal(normalizeUtr(' 4123 5678 9012 '), '412356789012');
 assert.equal(normalizeUtr('ab'), null);
+for (const s of ['UTR No: 412356789012', 'UPI Ref No. 4123 5678 9012', '४१२३५६७८९०१२']) assert.equal(normalizeUtr(s), '412356789012', s);
+for (const s of ['9820012345', '1100', '41235678901']) assert.equal(normalizeUtr(s), null, s);   // mobile no., amount, a digit missing
+assert.equal(normalizeUtr('T2701261530123456789'), 'T2701261530123456789');
+assert.equal(normalizePhone('९८७६५४३२१०'), '+919876543210');
 assert.equal(upiLink('x@okaxis', 'Trilok Heights'), 'upi://pay?pa=x@okaxis&pn=Trilok%20Heights');
 assert.equal(rupees(1100), '₹1,100');
 assert.equal(rupees(-2600), '−₹2,600');
 assert.equal(rupees(1234.5), '₹1,234.50');
 for (const [w, f] of [['A', '101'], ['', 'A-101'], ['a', 'a 101'], ['A wing', '101'], ['', 'Flat no. A/101']]) assert.deepEqual(normalizeFlat(w, f), { wing: 'A', flat_no: '101' });
+for (const [w, f] of [['', 'A-०१०१'], ['Wing A', '१०१'], ['', '101-A'], ['', 'A wing 101'], ['', 'flat-A 0101'], ['a.', 'No. 101']]) assert.deepEqual(normalizeFlat(w, f), { wing: 'A', flat_no: '101' }, `${w}|${f}`);
+assert.deepEqual(normalizeFlat('', 'NORTH 5').flat_no, 'NORTH 5');
+assert.deepEqual(normalizeFlat('A', '101A'), { wing: 'A', flat_no: '101A' });
 assert.deepEqual(normalizeFlat('', '1001'), { wing: null, flat_no: '1001' });
 assert.deepEqual(normalizeFlat('B', 'A-101'), { wing: 'B', flat_no: 'A-101' });
 assert.equal(toCsv([[-3400.5, '-3400']]), '\ufeff-3400.5,\'-3400');   // a negative balance stays a number in Excel

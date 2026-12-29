@@ -1,8 +1,8 @@
 -- 007: part payments (a flat is "paid" only when the full donation is in) and elders' text for men and women.
 -- Run once in Supabase → SQL Editor, after 006. Safe to run again.
 
--- one spelling per flat ("A-101", "a 101", "A wing" → wing A, flat 101), so a family's payments add up
-update profiles set wing = nullif(regexp_replace(upper(trim(wing)), '\s*(WING|विंग)$', ''), ''), flat_no = upper(trim(flat_no)) where flat_no is not null;
+-- one spelling per flat ("A-101", "a 101", "Wing A", "१०१" → wing A, flat 101), so a family's payments add up
+update profiles set wing = nullif(trim(regexp_replace(upper(wing), 'WING|विंग', '', 'g')), ''), flat_no = upper(trim(translate(flat_no, '०१२३४५६७८९', '0123456789'))) where flat_no is not null;
 update profiles set wing = substring(flat_no from '^([A-Z]{1,3})'), flat_no = substring(flat_no from '(\d+[A-Z]?)$')
 where flat_no ~ '^[A-Z]{1,3}[\s/-]*\d+[A-Z]?$' and (wing is null or wing = substring(flat_no from '^([A-Z]{1,3})'));
 
