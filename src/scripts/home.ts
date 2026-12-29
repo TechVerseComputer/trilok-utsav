@@ -22,16 +22,16 @@ const show = (at: string) => { eventAt = at; tick(); };
 tick();
 setInterval(tick, 30_000);
 
-/** Artwork (public/programme/N.webp) and emoji for a schedule item, guessed from its English title. Order matters: "Dance & Singing Prizes" is a prize. */
-const ART: [RegExp, number, string][] = [[/flag/i, 1, '🇮🇳'], [/puja|aarti|pooja/i, 2, '🙏'], [/game/i, 3, '🎯'], [/haldi|kunku/i, 4, '🌺'], [/lucky|draw/i, 5, '🎁'],
+/** Artwork (public/programme/N.webp) and emoji for a schedule item, guessed from its title. Order matters: "Dance & Singing Prizes" is a prize. */
+const ART: [RegExp, number, string][] = [[/elder|senior|75|ज्येष्ठ/i, 9, '🙏'], [/flag/i, 1, '🇮🇳'], [/puja|aarti|pooja/i, 2, '🙏'], [/game/i, 3, '🎯'], [/haldi|kunku/i, 4, '🌺'], [/lucky|draw/i, 5, '🎁'],
   [/prize|award|felicit|winner/i, 7, '🏆'], [/cultur|bhakti|sing|song|music|dance/i, 6, '🎶'], [/prasad|food|lunch|dinner/i, 8, '🍽️']];
-const art = (t: string) => ART.find(([r]) => r.test(t));
+const art = (x: Row) => ART.find(([r]) => r.test(`${x.title_en} ${x.title_mr}`));
 
 // Programme detail popup
 let schedule: Row[] = [];
 const dlg = $('#prog-dlg') as HTMLDialogElement;
 const openItem = (i: number) => {
-  const x = schedule[i], a = art(x.title_en);
+  const x = schedule[i], a = art(x);
   const img = $('#pd-img') as HTMLImageElement;
   img.hidden = !a; if (a) img.src = `/programme/${a[1]}.webp`;
   $('#pd-time')!.textContent = x.at_time ?? '';
@@ -39,7 +39,7 @@ const openItem = (i: number) => {
   $('#pd-title')!.innerHTML = bi(x.title_en, x.title_mr);
   $('#pd-body')!.innerHTML = x.body_en || x.body_mr ? bi(x.body_en, x.body_mr || x.body_en) : '';
   // committee notes (templates in index.astro) for the programme this card is about
-  const notes = a?.[1] === 2 ? ['puja'] : a?.[1] === 6 ? ['dance'] : a?.[1] === 7 ? ['dance', 'felicitation'] : [];
+  const notes = a?.[1] === 2 ? ['puja'] : a?.[1] === 6 ? ['dance'] : a?.[1] === 7 ? ['dance', 'felicitation'] : a?.[1] === 9 ? ['elder'] : [];
   $('#pd-notes')!.replaceChildren(...notes.map((k) => {
     const box = document.createElement('section');
     box.append(($(`#note-${k}`) as HTMLTemplateElement).content.cloneNode(true));
@@ -104,9 +104,9 @@ ${location.origin}/
     if (box.dataset.kind === 'schedule') {
       schedule = list;
       box.innerHTML = list.map((x, i) => {
-        const a = art(x.title_en);
+        const a = art(x);
         return `<li class="pc reveal" style="--i:${i}"><button type="button" data-i="${i}">
-          ${a ? `<img src="/programme/${a[1]}.webp" alt="" width="384" height="466" loading="lazy" />` : `<span class="pc-ph" aria-hidden="true">🪔</span>`}
+          ${a ? `<img src="/programme/${a[1]}.webp" alt="" width="384" height="466" loading="lazy" />` : `<span class="pc-ph" aria-hidden="true"><img src="/icons/icon-192.png" alt="" width="192" height="192" loading="lazy" /></span>`}
           ${x.at_time ? `<span class="pc-time">${esc(x.at_time)}</span>` : ''}
           <span class="pc-title">${bi(x.title_en, x.title_mr)}</span></button></li>`;
       }).join('') || `<li class="muted">${bi('Schedule coming soon.', 'वेळापत्रक लवकरच.')}</li>`;

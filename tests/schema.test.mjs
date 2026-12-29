@@ -105,5 +105,15 @@ await expectErr(`update settings set gallery_url = 'javascript:alert(1)'`, 'gall
 await db.exec(`update settings set gallery_url = 'https://drive.google.com/drive/folders/abc'`);
 ok((await one(`select gallery_url from settings`)).gallery_url.startsWith('https://'), 'gallery link saved');
 
+// 006 on a database that still has the old sign-up list and texts; re-runnable
+const m6 = readFileSync(new URL('../docs/migrations/006-elders.sql', import.meta.url), 'utf8');
+await db.exec(`alter table registrations drop constraint registrations_kind_check; alter table registrations add constraint registrations_kind_check check (kind in ('puja','solo_dance','group_dance','singing','felicitation'));
+  update items set title_en='Celebrating EildersOur' where title_mr='आमच्या ज्येष्ठांचा गौरव'`);
+await expectErr(`insert into registrations(kind, participant) values ('elder','आजोबा')`, 'kind_check');
+await db.exec(m6); await db.exec(m6);
+await db.exec(`insert into registrations(kind, participant, details) values ('elder','आजोबा','वय ८०')`);
+ok((await one(`select title_en from items where title_mr='आमच्या ज्येष्ठांचा गौरव'`)).title_en.startsWith('Felicitation'), '006 fixes the English title');
+await expectErr(`insert into payments(user_id, amount, method) values ('${M}', 0, 'cash')`, 'amount_check');
+
 console.log(fails ? `${fails} failed` : 'schema: all passed');
 process.exit(fails ? 1 : 0);

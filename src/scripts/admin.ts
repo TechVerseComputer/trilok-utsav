@@ -1,6 +1,6 @@
 // Admin panel. Every write is allowed only for profiles.role = 'admin' (RLS in docs/schema.sql), so hiding this page isn't the security.
 import { sb, configured, signIn } from '../lib/supabase';
-import { bi, esc, rupees, toCsv, waLink, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
+import { bi, esc, rupees, toCsv, waLink, normalizeFlat, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
 import { fromLedger, fromPayments, book, summary, perDay, istDate, CATEGORIES, type Entry } from '../lib/ledger';
 
 type Row = Record<string, any>;
@@ -9,7 +9,7 @@ const say = (en: string, mr = en, good = false) => { const a = $(document.queryS
 const sayErr = (e: { message: string }) => say(e.message);
 const show = (v: string) => document.querySelectorAll<HTMLElement>('[data-view]').forEach((el) => (el.hidden = el.dataset.view !== v));
 const pill = (s: string) => `<span class="pill ${s}">${bi(...(STATUS[s] ?? [s, s]))}</span>`;
-const flat = (p?: Row) => (p ? `${p.wing ? p.wing + '-' : ''}${p.flat_no ?? '?'}` : '');
+const flat = (p?: Row) => { if (!p) return ''; const { wing, flat_no } = normalizeFlat(p.wing ?? '', p.flat_no ?? ''); return `${wing ? wing + '-' : ''}${flat_no || '?'}`; };
 const day = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const download = (name: string, rows: (string | number | null)[][]) => {
   const a = document.createElement('a');
@@ -58,18 +58,29 @@ async function load() {
   await refresh();
 }
 
+/** Every row, 1,000 at a time: Supabase never returns more than 1,000 in one reply. */
+async function every(q: () => any): Promise<{ data: Row[] | null; error: { message: string } | null }> {
+  const out: Row[] = [];
+  for (;;) {
+    const { data, error } = await q().range(out.length, out.length + 999);
+    if (error) return { data: null, error };
+    out.push(...data);
+    if (data.length < 1000) return { data: out, error: null };
+  }
+}
+
 async function refresh() {
   const [m, p, r, i, s, l] = await Promise.all([
-    sb.from('profiles').select('*').order('wing').order('flat_no'),
-    sb.from('payments').select('*').order('id', { ascending: false }),
-    sb.from('registrations').select('*').order('kind').order('id'),
+    every(() => sb.from('profiles').select('*').order('id')),
+    every(() => sb.from('payments').select('*').order('id', { ascending: false })),
+    every(() => sb.from('registrations').select('*').order('id')),
     sb.from('items').select('*').order('kind').order('sort').order('id'),
     sb.from('settings').select('*').single(),
-    sb.from('ledger').select('*').order('on_date').order('id'),
+    every(() => sb.from('ledger').select('*').order('id')),
   ]);
   const err = [m, p, r, i, s].find((x) => x.error)?.error;
   if (err) return sayErr(err);
-  members = m.data!; pays = p.data!; regs = r.data!; items = i.data!; set = s.data!;
+  members = m.data!.sort((a, b) => nat(flat(a), flat(b))); pays = p.data!; regs = r.data!; items = i.data!; set = s.data!;
   ledgerReady = !l.error; ledger = l.data ?? [];   // error = 002-ledger.sql not run yet
   const paths = regs.map((x) => x.photo).filter(Boolean);
   photoUrls = {};
@@ -83,6 +94,13 @@ async function refresh() {
 
 const paidIds = () => new Set(pays.filter((x) => x.status === 'verified').map((x) => x.user_id));
 /** Distinct flats (wing + flat no.) — two family members of one flat count once. */
+/** One donation covers the whole flat, whoever in the family paid it. */
+const payersOf = (status: string) => {
+  const ids = new Set(pays.filter((x) => x.status === status).map((x) => x.user_id)), flats = new Set(members.filter((m) => ids.has(m.id) && m.flat_no).map(flat));
+  return (m: Row) => ids.has(m.id) || (!!m.flat_no && flats.has(flat(m)));
+};
+/** Other donations (pending or verified) from the same flat: a likely double payment. */
+const sameFlat = (userId: string, exceptId?: number) => { const f = byId(userId)?.flat_no && flat(byId(userId)); return pays.filter((x) => x.id !== exceptId && x.status !== 'rejected' && (x.user_id === userId || (f && flat(byId(x.user_id)) === f))); };
 const flatsOf = (ms: Row[]) => new Set(ms.filter((m) => m?.flat_no).map((m) => flat(m))).size;
 
 const entries = (): Entry[] => [...fromLedger(ledger), ...fromPayments(pays, (id) => { const p = byId(id); return `${flat(p)} ${p?.full_name ?? ''}`.trim(); })];
@@ -152,7 +170,7 @@ function renderDash() {
   const modeMax = Math.max(1, ...Object.values(byMode).map(Math.abs));
   $('#modes').innerHTML = Object.entries(byMode).map(([k, v]) => barRow(bi(...(MODE[k] ?? [k, k])), Math.abs(v), modeMax, `<span class="${v < 0 ? 'neg' : ''}">${rupees(v)}</span>`, '#7209b7')).join('') || `<p class="muted">—</p>`;
   const exp = Object.entries(byCategory).filter(([, c]) => c.kind === 'expense').sort((a, b) => b[1].amount - a[1].amount);
-  $('#by-cat').innerHTML = exp.map(([k, c]) => barRow(esc(k), c.amount, exp[0][1].amount, rupees(c.amount), '#e5197a')).join('') || `<p class="muted">${bi('No expenses yet — add them in Accounts.', 'अजून खर्च नाही — हिशोब मध्ये जोडा.')}</p>`;
+  $('#by-cat').innerHTML = exp.map(([, c]) => barRow(esc(c.name), c.amount, exp[0][1].amount, rupees(c.amount), '#e5197a')).join('') || `<p class="muted">${bi('No expenses yet — add them in Accounts.', 'अजून खर्च नाही — हिशोब मध्ये जोडा.')}</p>`;
   const kinds = Object.entries(KINDS).map(([k, v]) => [v, regs.filter((x) => x.kind === k && x.status !== 'rejected').length] as const);
   const kMax = Math.max(1, ...kinds.map(([, n]) => n));
   $('#by-kind').innerHTML = kinds.map(([v, n]) => barRow(bi(v.en, v.mr), n, kMax, String(n), '#0ba5ec')).join('');
@@ -178,21 +196,22 @@ ${location.origin}/me/#pay
 function renderPays() {
   const f = $<HTMLSelectElement>('#pay-filter').value;
   if (f === 'unpaid') {
-    const paid = paidIds(), pend = new Set(pays.filter((x) => x.status === 'pending').map((x) => x.user_id));
-    const paidFlats = new Set(members.filter((m) => paid.has(m.id) && m.flat_no).map(flat));   // one payment covers the whole flat
-    const q = qv('#pay-q'), rows = members.filter((x) => !paid.has(x.id) && !(x.flat_no && paidFlats.has(flat(x))) && has(q, flat(x), x.full_name, x.email, x.phone));
+    const paid = payersOf('verified'), pend = payersOf('pending');
+    const q = qv('#pay-q'), rows = members.filter((x) => !paid(x) && has(q, flat(x), x.full_name, x.email, x.phone));
     $('#pay-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Phone', 'फोन')}</th><th></th><th>${bi('Remind', 'आठवण')}</th></tr></thead><tbody>${rows.map((x) =>
-      `<tr><td>${esc(flat(x))}</td><td>${esc(x.full_name || x.email)}</td><td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : ''}</td><td>${pend.has(x.id) ? pill('pending') : ''}</td>
-       <td>${x.phone && !pend.has(x.id) ? `<a class="btn btn-sm wa" href="${esc(waLink(reminder(x), x.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">${bi('Everyone has paid. 🎉', 'सर्वांनी देणगी दिली. 🎉')}</td></tr>`}</tbody>`;
+      `<tr><td>${esc(flat(x))}</td><td>${esc(x.full_name || x.email)}</td><td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : ''}</td><td>${pend(x) ? pill('pending') : ''}</td>
+       <td>${x.phone && !pend(x) ? `<a class="btn btn-sm wa" href="${esc(waLink(reminder(x), x.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">${bi('Everyone has paid. 🎉', 'सर्वांनी देणगी दिली. 🎉')}</td></tr>`}</tbody>`;
   } else {
     const q = qv('#pay-q'), rows = pays.filter((x) => (!f || x.status === f) && has(q, flat(byId(x.user_id)), byId(x.user_id)?.full_name, byId(x.user_id)?.phone, x.utr, x.amount));
     $('#pay-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Amount', 'रक्कम')}</th><th>UTR</th><th>${bi('When', 'केव्हा')}</th><th>${bi('Status', 'स्थिती')}</th><th></th></tr></thead><tbody>${rows.map((x) => {
       const p = byId(x.user_id);
-      return `<tr><td>${esc(flat(p))}</td><td>${esc(p?.full_name)}<br><small class="muted">${esc(p?.phone)}</small></td><td>${rupees(x.amount)}</td><td>${x.method === 'cash' ? bi('Cash', 'रोख') : esc(x.utr)}</td><td>${day(x.created_at)}</td><td>${pill(x.status)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</td>
+      return `<tr><td>${esc(flat(p))}</td><td>${esc(p?.full_name)}<br><small class="muted">${esc(p?.phone)}</small></td><td>${rupees(x.amount)}</td><td>${x.method === 'cash' ? bi('Cash', 'रोख') : esc(x.utr)}</td><td>${day(x.created_at)}</td><td>${pill(x.status)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}${x.status !== 'rejected' && sameFlat(x.user_id, x.id).length ? `<br><small class="neg">${bi('Flat has another payment', 'याच फ्लॅटचे दुसरे पेमेंट आहे')}</small>` : ''}</td>
         <td>${x.status !== 'verified' ? `<button class="btn btn-sm" data-pay="verified" data-id="${x.id}">${bi('Verify', 'निश्चित')}</button>` : ''}${x.status !== 'rejected' ? `<button class="btn btn-sm btn-danger" data-pay="rejected" data-id="${x.id}">${bi('Reject', 'नाकारा')}</button>` : ''}</td></tr>`;
     }).join('') || `<tr><td colspan="7" class="muted">${bi('Nothing here.', 'काही नाही.')}</td></tr>`}</tbody>`;
   }
-  $('#cash-member').innerHTML = members.map((x) => `<option value="${x.id}">${esc(flat(x))} — ${esc(x.full_name || x.email)}</option>`).join('');
+  const cash = $<HTMLSelectElement>('#cash-member'), picked = cash.value;   // typing in the search box must not change who the cash is for
+  cash.innerHTML = `<option value="">Choose / निवडा</option>` + members.map((x) => `<option value="${x.id}">${esc(flat(x))} — ${esc(x.full_name || x.email)}</option>`).join('');
+  cash.value = members.some((x) => x.id === picked) ? picked : '';
   $<HTMLInputElement>('#cash-form [name=amount]').value ||= String(Number(set.fee ?? 1100));
 }
 $('#pay-filter').addEventListener('change', () => { renderPays(); renderUrgent(); });
@@ -204,20 +223,25 @@ $('#pay-table').addEventListener('click', async (e) => {
   let note: string | null = null;
   if (status === 'rejected') { note = prompt('Reason (shown to the member) / कारण:', 'Payment not found'); if (note === null) return; }
   const { error } = await sb.from('payments').update({ status, note, verified_at: status === 'verified' ? new Date().toISOString() : null }).eq('id', b.dataset.id!);
+  if (error?.message.includes('payments_utr')) return say('Another payment already uses this transaction ID (UTR), so this one cannot be verified.', 'हा ट्रान्झॅक्शन आयडी (UTR) दुसऱ्या पेमेंटमध्ये वापरला आहे, त्यामुळे हे निश्चित करता येत नाही.');
   error ? sayErr(error) : refresh();
 });
 const cashForm = $<HTMLFormElement>('#cash-form');
 cashForm.addEventListener('submit', busy(cashForm, async () => {
-  const fd = new FormData(cashForm);
-  const { error } = await sb.from('payments').insert({ user_id: fd.get('user_id'), amount: Number(fd.get('amount')), method: 'cash', status: 'verified', verified_at: new Date().toISOString() });
+  const fd = new FormData(cashForm), who = String(fd.get('user_id')), amt = Number(fd.get('amount'));
+  if (sameFlat(who).length && !confirm(`Flat ${flat(byId(who))} already has a donation entry. Add this cash as well?\n\nया फ्लॅटची देणगी आधीच नोंदवली आहे. तरीही रोख नोंदवायची?`)) return;
+  if (amt < Number(set.fee) && !confirm(`${rupees(amt)} is less than ${rupees(set.fee)}, but the flat will be marked as paid. Continue?\n\nरक्कम कमी आहे, तरी फ्लॅट "भरले" दिसेल. पुढे जायचे?`)) return;
+  const { error } = await sb.from('payments').insert({ user_id: who, amount: amt, method: 'cash', status: 'verified', verified_at: new Date().toISOString() });
   if (error) return sayErr(error);
+  cashForm.reset();
   say('Cash payment saved.', 'रोख देणगी जतन झाली.', true);
   await refresh();
 }));
 $('#pay-csv').addEventListener('click', () => {
-  const paid = paidIds();
+  const paid = payersOf('verified');
   download('trilok-donations.csv', [['Flat', 'Name', 'Phone', 'Email', 'Paid', 'Amount', 'Method', 'UTR', 'Status'],
-    ...members.map((m) => { const x = pays.find((y) => y.user_id === m.id && y.status !== 'rejected'); return [flat(m), m.full_name, m.phone, m.email, paid.has(m.id) ? 'Yes' : 'No', x?.amount ?? '', x?.method ?? '', x?.utr ?? '', x?.status ?? '']; })]);
+    // one line per payment, so the Amount column adds up to the ledger
+    ...members.flatMap((m) => { const xs = pays.filter((y) => y.user_id === m.id && y.status !== 'rejected'); return (xs.length ? xs : [null]).map((x) => [flat(m), m.full_name, m.phone, m.email, paid(m) ? 'Yes' : 'No', x?.amount ?? '', x?.method ?? '', x?.utr ?? '', x?.status ?? '']); })]);
 });
 
 // Sign-ups: pick one event (or all, grouped event by event), filter by status, sort.
@@ -411,14 +435,14 @@ function renderAccounts() {
   </tbody>`;
   const heads = Object.entries(byCategory).sort((a, b) => a[1].kind.localeCompare(b[1].kind) || b[1].amount - a[1].amount);
   $('#heads-table').innerHTML = `<thead><tr><th>${bi('Head', 'खाते')}</th><th>${bi('Type', 'प्रकार')}</th><th class="num">${bi('Entries', 'नोंदी')}</th><th class="num">${bi('Receipts', 'जमा')}</th><th class="num">${bi('Payments', 'खर्च')}</th></tr></thead><tbody>
-    ${heads.map(([k, c]) => `<tr><td><a href="#accounts" data-head="${esc(k)}">${esc(k)}</a></td><td>${c.kind === 'income' ? bi('Income', 'उत्पन्न') : bi('Expense', 'खर्च')}</td><td class="num">${c.count}</td><td class="num">${c.kind === 'income' ? money(c.amount) : ''}</td><td class="num">${c.kind === 'expense' ? money(c.amount) : ''}</td></tr>`).join('')}
+    ${heads.map(([, c]) => `<tr><td><a href="#accounts" data-head="${esc(c.name)}" data-hkind="${c.kind}">${esc(c.name)}</a></td><td>${c.kind === 'income' ? bi('Income', 'उत्पन्न') : bi('Expense', 'खर्च')}</td><td class="num">${c.count}</td><td class="num">${c.kind === 'income' ? money(c.amount) : ''}</td><td class="num">${c.kind === 'expense' ? money(c.amount) : ''}</td></tr>`).join('')}
     <tr class="sum"><td colspan="3">${bi('Total', 'एकूण')}</td><td class="num">${money(whole.income)}</td><td class="num">${money(whole.expense)}</td></tr></tbody>`;
 }
 $('#heads-table').addEventListener('click', (e) => {
-  const h = (e.target as HTMLElement).closest<HTMLElement>('[data-head]')?.dataset.head;
+  const h = (e.target as HTMLElement).closest<HTMLElement>('[data-head]')?.dataset;
   if (!h) return;
   e.preventDefault();
-  $<HTMLSelectElement>('#f-cat').value = h; renderAccounts(); $('#book-table').scrollIntoView({ behavior: 'smooth' });
+  $<HTMLSelectElement>('#f-cat').value = h.head!; $<HTMLSelectElement>('#f-kind').value = h.hkind!; renderAccounts(); $('#book-table').scrollIntoView({ behavior: 'smooth' });
 });
 $('#book-table').addEventListener('click', async (e) => {
   const t = e.target as HTMLElement, ed = t.closest<HTMLElement>('[data-vedit]')?.dataset.vedit, del = t.closest<HTMLElement>('[data-vdel]')?.dataset.vdel;

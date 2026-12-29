@@ -13,6 +13,13 @@ export function normalizePhone(input: string): string | null {
   return /^[6-9]\d{9}$/.test(d) ? `+91${d}` : null;
 }
 
+/** One spelling per flat, so "A-101", "a 101" and wing A + 101 all count as the same flat. */
+export function normalizeFlat(wing: string, flatNo: string): { wing: string | null; flat_no: string } {
+  const w = wing.trim().toUpperCase().replace(/\s*(WING|विंग)$/, ''), f = flatNo.trim().toUpperCase().replace(/^(FLAT|ROOM)\s*(NO\.?)?\s*/, '');
+  const m = f.match(/^([A-Z]{1,3})[\s\-/]*(\d+[A-Z]?)$/);
+  return m && (!w || w === m[1]) ? { wing: m[1], flat_no: m[2] } : { wing: w || null, flat_no: f };
+}
+
 /** UPI transaction ID (UTR): letters/digits, 6–35 long (matches the DB check). */
 export function normalizeUtr(input: string): string | null {
   const u = input.replace(/\s/g, '').toUpperCase();
@@ -46,16 +53,16 @@ export const qrOnly = (saved?: string | null) => payVpa(saved) === PAY_DEFAULT.v
 /** Pay link: for the society's own ID, a byte-for-byte copy of the printed QR (its name field is the ID itself). */
 export const payLink = (saved: string | null | undefined, payee: string) => { const v = payVpa(saved); return upiLink(v, v === PAY_DEFAULT.vpa ? v : payee); };
 
-/** ₹1,100 in English digits or ₹१,१०० in Marathi digits. */
+/** ₹1,100 in English digits or ₹१,१०० in Marathi digits; paise shown only when there are any. */
 export const rupees = (n: number, lang: 'en' | 'mr' = 'en') =>
-  `${n < 0 ? '−' : ''}₹${Math.abs(Number(n)).toLocaleString(lang === 'mr' ? 'mr-IN-u-nu-deva' : 'en-IN', { maximumFractionDigits: 0 })}`;
+  `${n < 0 ? '−' : ''}₹${Math.abs(Number(n)).toLocaleString(lang === 'mr' ? 'mr-IN-u-nu-deva' : 'en-IN', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 /** CSV that opens cleanly in Excel. Text starting with = + - @ is prefixed so it can't run as a formula. */
 export function toCsv(rows: (string | number | null | undefined)[][]): string {
   const cell = (v: unknown) => {
     let s = String(v ?? '');
-    if (/^[=+\-@]/.test(s) && !/^\+\d+$/.test(s)) s = `'${s}`;
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    if (typeof v !== 'number' && /^[=+\-@]/.test(s) && !/^\+\d+$/.test(s)) s = `'${s}`;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return '﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
 }
@@ -67,6 +74,7 @@ export const KINDS: Record<string, { en: string; mr: string; hintEn: string; hin
   group_dance: { en: 'Group Dance', mr: 'ग्रुप डान्स', hintEn: 'Song name, members’ names', hintMr: 'गाण्याचे नाव, सदस्यांची नावे' },
   singing: { en: 'Singing', mr: 'गायन', hintEn: 'Song name', hintMr: 'गाण्याचे नाव' },
   felicitation: { en: 'Student Felicitation', mr: 'विद्यार्थी गौरव', hintEn: '10th/12th marks, or State/International achievement', hintMr: '१०वी/१२वी गुण, किंवा राज्य/आंतरराष्ट्रीय स्तरावरील यश' },
+  elder: { en: 'Felicitation of Elders (75+)', mr: 'ज्येष्ठांचा गौरव (७५+)', hintEn: 'Age or date of birth', hintMr: 'वय किंवा जन्मतारीख' },
 };
 
 export const STATUS: Record<string, [string, string]> = {

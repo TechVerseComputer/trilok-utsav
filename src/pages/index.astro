@@ -22,10 +22,11 @@ const notes = Array.from({ length: 9 }, (_, i) => ({ x: (5 + rnd(i, 5) * 90).toF
 
 // Sign-up cards; artwork cut from docs/art/signup-cards.webp into public/signup/N.webp
 const kinds = [
-  ['Satyanarayan Puja', 'सत्यनारायण पूजा', 'A community puja with devotion and good wishes.', 'शुभेच्छा व श्रद्धेने सामुदायिक पूजा समारंभ.'],
-  ['Solo & Group Dance', 'सोलो व ग्रुप डान्स', 'Cultural performances and dance competition.', 'विविध सांस्कृतिक सादरीकरणे आणि नृत्य स्पर्धा.'],
-  ['Singing', 'गायन', 'Devotional songs, bhavgeet and other singing.', 'भक्तिगीत, भावगीत आणि अन्य गायन स्पर्धा.'],
-  ['Student Felicitation', 'विद्यार्थी गौरव', '10th/12th passed this year, or State / International level champions.', 'यावर्षी १०वी/१२वी उत्तीर्ण, किंवा राज्य / आंतरराष्ट्रीय स्तरावरील विजेते.'],
+  ['puja', 'Satyanarayan Puja', 'सत्यनारायण पूजा', 'A community puja with devotion and good wishes.', 'शुभेच्छा व श्रद्धेने सामुदायिक पूजा समारंभ.'],
+  ['solo_dance', 'Solo & Group Dance', 'सोलो व ग्रुप डान्स', 'Cultural performances and dance competition.', 'विविध सांस्कृतिक सादरीकरणे आणि नृत्य स्पर्धा.'],
+  ['singing', 'Singing', 'गायन', 'Devotional songs, bhavgeet and other singing.', 'भक्तिगीत, भावगीत आणि अन्य गायन स्पर्धा.'],
+  ['felicitation', 'Student Felicitation', 'विद्यार्थी गौरव', '10th/12th passed this year, or State / International level champions.', 'यावर्षी १०वी/१२वी उत्तीर्ण, किंवा राज्य / आंतरराष्ट्रीय स्तरावरील विजेते.'],
+  ['elder', 'Felicitation of Elders 75+', 'ज्येष्ठांचा गौरव ७५+', 'Give the names of the men in your home who are above 75 years.', 'आपल्या घरातील ७५ वर्षांवरील पुरुष मंडळींची नावे येथे नोंदवा.'],
 ];
 ---
 <Base title="Trilok Utsav 2027 — त्रिलोक उत्सव २०२७">
@@ -112,6 +113,11 @@ const kinds = [
         <p><T en="Students who passed the 10th or 12th exams this year, and children who won a championship / title at State or International level, should give their names and achievement details by 10 January 2027." mr="यावर्षी १० वी व १२ वीच्या परीक्षेत उत्तीर्ण झालेल्या विद्यार्थ्यांनी तसेच राज्यस्तरीय (State Level) किंवा आंतरराष्ट्रीय स्तरावरील (International Level) स्पर्धांमध्ये चॅम्पियनशिप / विजेतेपद मिळवलेल्या मुलांनी आपली नावे व यशाचा तपशील १० जानेवारी २०२७ पर्यंत द्यावा." /></p>
         <p><T en="We wish to honour the talented students and achievers of our society, so please note this and share the details in time." mr="आपल्या सोसायटीतील गुणवंत विद्यार्थ्यांचा व यशस्वी मुलांचा गौरव करण्याचा मानस आहे. त्यामुळे सर्वांनी याची नोंद घेऊन वेळेत माहिती द्यावी." /></p>
     </template>
+    <template id="note-elder">
+        <h4><T en="Felicitation of elders — registration" mr="ज्येष्ठांचा गौरव – नावनोंदणी" /></h4>
+        <p><T en="Please register the names of the men in your home who are above 75 years of age, by 10 January 2027." mr="आपल्या घरातील ७५ वर्षांवरील पुरुष मंडळींची नावे १० जानेवारी २०२७ पर्यंत नोंदवा." /></p>
+        <p><a class="btn btn-sm btn-primary" href="/me/?kind=elder#signup"><T en="Register a name" mr="नाव नोंदवा" /> →</a></p>
+    </template>
     <dialog class="pd" id="prog-dlg" aria-labelledby="pd-title">
       <form method="dialog"><button class="pd-x" aria-label="Close / बंद करा">✕</button></form>
       <img id="pd-img" alt="" width="384" height="466" />
@@ -132,8 +138,8 @@ const kinds = [
     <p class="eyebrow">✍️ <T en="Last date" mr="अंतिम तारीख" />: <b data-deadline><T en="10 January 2027" mr="१० जानेवारी २०२७" /></b></p>
     <h2 class="sec-title"><T en="Take part — " mr="सहभागी व्हा — " /><span class="grad-text"><T en="give your names" mr="नावनोंदणी करा" /></span></h2>
     <div class="grid kinds">
-      {kinds.map(([en, mr, den, dmr], i) => (
-        <a class:list={['kind', `k${i + 1}`, 'reveal']} href="/me/#signup" data-tilt>
+      {kinds.map(([key, en, mr, den, dmr], i) => (
+        <a class:list={['kind', `k${i + 1}`, 'reveal']} href={`/me/?kind=${key}#signup`} data-tilt>
           <img src={`/signup/${i + 1}.webp`} alt="" width="300" height="340" loading="lazy" />
           <div class="kt">
             <h3><T en={en} mr={mr} /></h3>
@@ -300,7 +306,8 @@ const kinds = [
   .pgrid :global(.pc button:hover img), .pgrid :global(.pc button:focus-visible img) { transform: translateY(-8px) scale(1.04) rotate(-1deg); filter: drop-shadow(0 22px 26px #ff006e66) saturate(1.15); }
   .pgrid :global(.pc-time) { margin-top: -.9rem; position: relative; padding: .2rem .8rem; border-radius: 999px; background: var(--grad); color: #fff; font-weight: 800; font-size: .85rem; box-shadow: 0 8px 18px -8px #ff006e; white-space: nowrap; }
   .pgrid :global(.pc-title) { font-weight: 800; font-size: 1.05rem; line-height: 1.3; }
-  .pgrid :global(.pc-ph) { display: grid; place-items: center; width: 100%; aspect-ratio: 384 / 466; border-radius: 40% 40% 18px 18px / 18% 18% 18px 18px; background: var(--grad-royal); font-size: 4rem; border: 6px solid var(--gold); }
+  .pgrid :global(.pc-ph) { display: grid; place-items: center; width: 100%; aspect-ratio: 384 / 466; border-radius: 40% 40% 18px 18px / 18% 18% 18px 18px; background: var(--grad-royal); border: 6px solid var(--gold); }
+  .pgrid :global(.pc-ph img) { width: 55%; }
   @keyframes bob-card { 50% { translate: 0 -6px; } }
 
   .pd { width: min(760px, 100% - 1.5rem); max-height: calc(100% - 2rem); padding: 1.4rem; border: 0; border-radius: 28px; background: #fff7f0; color: var(--text); box-shadow: 0 40px 90px -30px #240046cc; }
@@ -345,6 +352,7 @@ const kinds = [
   .k2 { background: linear-gradient(135deg, #fc2176, #e60a8d 50%, #64038b); }
   .k3 { background: linear-gradient(135deg, #3164f7, #5e37ed 45%, #510474); }
   .k4 { background: linear-gradient(135deg, #03bf99, #02aeb6 45%, #00396c); }
+  .k5 { background: linear-gradient(135deg, #f5a300, #d1430a 50%, #7a0c2e); grid-column: 1 / -1; }
 
   /* ── Content cards from the admin ── */
   .grid[data-kind] { margin-top: 1.5rem; }

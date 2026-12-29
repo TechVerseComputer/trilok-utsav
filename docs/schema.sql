@@ -49,6 +49,7 @@ create function guard_role() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.role is distinct from old.role and auth.uid() is not null and not is_admin() then raise exception 'Only an admin can change roles'; end if;
+  if auth.uid() is not null then new.email := old.email; end if;   -- the email is the sign-in Gmail, never edited
   return new;
 end $$;
 create trigger profiles_guard before update on profiles for each row execute function guard_role();
@@ -57,7 +58,7 @@ create trigger profiles_guard before update on profiles for each row execute fun
 create table settings (
   id            int primary key default 1 check (id = 1),
   event_at      timestamptz not null default '2027-01-26 07:00+05:30',
-  reg_deadline  date not null default '2027-01-10',     -- last day for puja / dance / singing / felicitation names
+  reg_deadline  date not null default '2027-01-10',     -- last day for puja / dance / singing / felicitation / elders' names
   fee           numeric(10,2) not null default 1100 check (fee >= 0),   -- donation per flat
   upi_vpa       text,                                    -- optional: UPI ID for the "Pay with UPI app" button
   payee_name    text not null default 'Trilok Heights',
@@ -87,7 +88,7 @@ create table items (
 create table payments (
   id          bigint generated always as identity primary key,
   user_id     uuid not null default auth.uid() references profiles on delete cascade,
-  amount      numeric(10,2) not null,
+  amount      numeric(10,2) not null check (amount > 0),
   method      text not null default 'upi' check (method in ('upi','cash')),
   utr         text check (utr ~ '^[A-Z0-9]{6,35}$'),
   status      text not null default 'pending' check (status in ('pending','verified','rejected')),
@@ -114,11 +115,11 @@ begin
 end $$;
 create trigger payments_check before insert on payments for each row execute function check_payment();
 
--- ───────────── Sign-ups: puja, dance, singing, felicitation ─────────────
+-- ───────────── Sign-ups: puja, dance, singing, student and elders' (75+) felicitation ─────────────
 create table registrations (
   id          bigint generated always as identity primary key,
   user_id     uuid not null default auth.uid() references profiles on delete cascade,
-  kind        text not null check (kind in ('puja','solo_dance','group_dance','singing','felicitation')),
+  kind        text not null check (kind in ('puja','solo_dance','group_dance','singing','felicitation','elder')),
   participant text not null check (length(participant) between 1 and 120),   -- who takes part (name / group name)
   details     text not null default '' check (length(details) <= 500),       -- song, members, exam & marks, achievement…
   photo       text check (length(photo) <= 200),                              -- marksheet / certificate in private 'docs' bucket
@@ -248,9 +249,10 @@ insert into items (kind, sort, at_time, title_en, title_mr, body_en, body_mr) va
  ('schedule', 5, '6:00 PM',  'Lucky Draw for Women & Men',          'महिला व पुरुषांसाठी स्वतंत्र लकी ड्रॉ',        'Separate draws for women and men.',                  'महिला व पुरुषांसाठी स्वतंत्र सोडत.'),
  ('schedule', 6, '7:00 PM',  'Cultural Programme – Bhakticha Jagar', 'सांस्कृतिक कार्यक्रम – भक्तीचा जागर',       'Devotional songs, dance and music.',                 'भक्तिगीते, नृत्य आणि संगीत सादरीकरण.'),
  ('schedule', 7, '9:00 PM',  'Dance & Singing Prizes',              'डान्स व गायन स्पर्धा पारितोषिक वितरण',        'Prizes for the best dance and singing performances.', 'सर्वोत्कृष्ट डान्स व गायन परफॉर्मन्सला पारितोषिके.'),
- ('schedule', 8, '9:30 PM',  'Mahaprasad',                          'महाप्रसाद',                               '',                                                    ''),
+ ('schedule', 8, null, 'Felicitation of Our Elders (75+)', 'आमच्या ज्येष्ठांचा गौरव', 'Please register the names of the men in your home who are above 75 years of age.', 'आपल्या घरातील ७५ वर्षांवरील पुरुष मंडळींची नावे येथे नोंदवा.'),
+ ('schedule', 9, '9:30 PM',  'Mahaprasad',                          'महाप्रसाद',                               '',                                                    ''),
  ('rule', 1, null, 'Donation ₹1,100 per flat',     'प्रत्येक फ्लॅटकडून ₹१,१००/- देणगी',   'Compulsory for every flat; covers this programme and the cultural events through the year. Pay by the QR code and enter the transaction ID in the app.', 'वर्षभरातील सांस्कृतिक व मनोरंजनात्मक कार्यक्रमांसाठी प्रत्येक फ्लॅटकडून देणगी अनिवार्य. QR कोडद्वारे पे करून ॲपमध्ये ट्रान्झॅक्शन आयडी नोंदवा.'),
- ('rule', 2, null, 'Last date for names: 10 Jan 2027', 'नावनोंदणीची अंतिम तारीख: १० जानेवारी २०२७', 'Satyanarayan Puja, solo dance, group dance, singing and student felicitation.', 'सत्यनारायण पूजा, सोलो डान्स, ग्रुप डान्स, गायन व विद्यार्थी गौरव.'),
+ ('rule', 2, null, 'Last date for names: 10 Jan 2027', 'नावनोंदणीची अंतिम तारीख: १० जानेवारी २०२७', 'Satyanarayan Puja, solo dance, group dance, singing, student felicitation and felicitation of elders (75+).', 'सत्यनारायण पूजा, सोलो डान्स, ग्रुप डान्स, गायन, विद्यार्थी गौरव व ज्येष्ठांचा गौरव (७५+).'),
  ('rule', 3, null, 'No late dance entries',        'उशिरा डान्स नोंदणी नाही',              'Solo and group dance entries received after 10 Jan will not be considered.', '१० जानेवारीनंतर प्राप्त होणाऱ्या सोलो व ग्रुप डान्स नोंदणीचा विचार केला जाणार नाही.'),
  ('rule', 4, null, 'Theme: Bhakticha Jagar',        'थीम: भक्तीचा जागर',                    'Performances should be based on devotional music.', 'सादरीकरण भक्तिसंगीतावर आधारित असावे.'),
  ('rule', 5, null, 'Student felicitation',          'विद्यार्थी गौरव',                       'Students who passed 10th / 12th this year, and children who won State or International level championships: give name and achievement details by 10 Jan.', 'यावर्षी १० वी / १२ वी उत्तीर्ण विद्यार्थी व राज्यस्तरीय / आंतरराष्ट्रीय स्तरावर विजेतेपद मिळवलेल्या मुलांनी नाव व यशाचा तपशील १० जानेवारीपर्यंत द्यावा.'),

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 340">
+<defs>
+<linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3b98a"/><stop offset="1" stop-color="#d88e5c"/></linearGradient>
+<linearGradient id="kurta" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#e6d3b4"/></linearGradient>
+<linearGradient id="shawl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset="1" stop-color="#c93a08"/></linearGradient>
+<linearGradient id="shawl2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a2b"/><stop offset="1" stop-color="#d2440a"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".5" stop-color="#ffc21a"/><stop offset="1" stop-color="#c97a00"/></linearGradient>
+<linearGradient id="topi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dccfc0"/></linearGradient>
+<g id="m"><circle r="10.5" fill="#d95f00" stroke="#6b1f05" stroke-width="1.6"/><g fill="#ff9d0a"><circle cx="-5" cy="-4" r="4.2"/><circle cx="4" cy="-5" r="4.2"/><circle cx="6" cy="3" r="4.2"/><circle cx="-1" cy="6" r="4.2"/><circle cx="-6.500" cy="3" r="3.600"/></g><circle r="4" fill="#ffd23c"/></g>
+<g id="r"><circle r="10.500" fill="#b30d2b" stroke="#54030f" stroke-width="1.6"/><path d="M-5-3a6 6 0 0 1 10 0M-6 2a7 7 0 0 0 12 0M-2 0a3 3 0 0 1 4 0" fill="none" stroke="#ff7d8d" stroke-width="1.800" stroke-linecap="round"/></g>
+</defs>
+<g stroke="#4a1508" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<!-- body: kurta -->
+<path d="M54 340C54 262 72 218 118 204L182 204C228 218 246 262 246 340Z" fill="url(#kurta)"/>
+<!-- neck, ears -->
+<path d="M126 176L126 208Q150 228 174 208L174 176Z" fill="#cf8453"/>
+<ellipse cx="98" cy="130" rx="10" ry="16" fill="#dd9763"/><ellipse cx="202" cy="130" rx="10" ry="16" fill="#d08655"/>
+<!-- face -->
+<path d="M102 80C100 150 108 190 150 196C192 190 200 150 198 80Z" fill="url(#skin)"/>
+<!-- side hair -->
+<path d="M101 92C94 106 96 122 104 134C106 118 108 106 113 94Z" fill="#f7f4f0"/><path d="M199 92C206 106 204 122 196 134C194 118 192 106 187 94Z" fill="#e6e0d9"/>
+<!-- gandhi topi -->
+<path d="M95 94C98 62 118 40 158 34C186 34 202 60 205 94C170 84 130 84 95 94Z" fill="url(#topi)"/>
+<path d="M95 94C130 82 170 82 205 94L203 80C170 68 130 68 98 80Z" fill="#f4ece2"/>
+<path d="M112 70C126 56 144 46 160 44" fill="none" stroke="#b9a892" stroke-width="2.500"/>
+</g>
+<!-- tilak -->
+<path d="M150 98v12" stroke="#d3122a" stroke-width="5" stroke-linecap="round"/>
+<!-- wrinkles -->
+<g fill="none" stroke="#a45a30" stroke-width="2" stroke-linecap="round"><path d="M122 101q9-4 17-1M161 100q9-3 17 1"/><path d="M106 143q-3 4-2 8M194 143q3 4 2 8"/><path d="M121 158q-5 6-4 13M179 158q5 6 4 13"/></g>
+<!-- brows -->
+<path d="M114 115q11-9 24-3M162 112q13-6 24 3" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M114 119q11-8 24-3M162 116q13-5 24 3" fill="none" stroke="#4a1508" stroke-width="1.500" stroke-linecap="round" opacity=".45"/>
+<!-- smiling eyes -->
+<g fill="none" stroke="#3a1206" stroke-width="3.600" stroke-linecap="round"><path d="M117 134q9-9 18 0"/><path d="M165 134q9-9 18 0"/></g>
+<!-- glasses -->
+<g fill="#ffffff" fill-opacity=".16" stroke="#3b2a22" stroke-width="3"><rect x="109" y="120" width="34" height="27" rx="12"/><rect x="157" y="120" width="34" height="27" rx="12"/><path d="M143 130q7-5 14 0" fill="none"/><path d="M109 130l-9-3M191 130l9-3" fill="none"/></g>
+<!-- cheeks -->
+<g fill="#f0705a" opacity=".35"><ellipse cx="118" cy="155" rx="9" ry="6"/><ellipse cx="182" cy="155" rx="9" ry="6"/></g>
+<!-- nose, smile, moustache -->
+<path d="M150 134q-9 18-6 21q6 5 12 0" fill="none" stroke="#a45a30" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M131 170Q150 190 169 170Q150 175 131 170Z" fill="#8c1d1d" stroke="#4a1508" stroke-width="2.200" stroke-linejoin="round"/><path d="M137 172.500Q150 178 163 172.500L160 176Q150 180 140 176Z" fill="#fff"/>
+<path d="M150 160C140 155 126 161 119 172C132 174 143 172 150 166C157 172 168 174 181 172C174 161 160 155 150 160Z" fill="#fff" stroke="#4a1508" stroke-width="2.200" stroke-linejoin="round"/>
+<!-- collar and buttons -->
+<g fill="none" stroke="#b3936a" stroke-width="2.500" stroke-linecap="round"><path d="M124 206Q150 240 176 206"/></g>
+<!-- shawl over both shoulders -->
+<g stroke="#4a1508" stroke-width="3" stroke-linejoin="round">
+<path d="M112 204C64 216 40 262 36 340L104 340C98 296 104 246 128 212Z" fill="url(#shawl)"/>
+<path d="M188 204C236 216 260 262 264 340L196 340C202 296 196 246 172 212Z" fill="url(#shawl2)"/>
+</g>
+<g fill="none" stroke="url(#gold)" stroke-width="7"><path d="M119 214C98 248 91 296 96 339"/><path d="M181 214C202 248 209 296 204 339"/></g>
+<g fill="none" stroke="#8f2404" stroke-width="2.500" stroke-linecap="round" opacity=".6"><path d="M92 226C68 254 58 296 57 334M76 268C70 290 68 314 70 334M208 226C232 254 242 296 243 334M224 268C230 290 232 314 230 334"/></g>
+<!-- garland -->
+<g><use href="#m" x="116" y="212"/><use href="#r" x="111" y="231"/><use href="#m" x="109" y="251"/><use href="#r" x="111" y="271"/><use href="#m" x="117" y="290"/><use href="#r" x="128" y="306"/>
+<use href="#m" x="184" y="212"/><use href="#r" x="189" y="231"/><use href="#m" x="191" y="251"/><use href="#r" x="189" y="271"/><use href="#m" x="183" y="290"/><use href="#r" x="172" y="306"/><use href="#m" x="150" y="316"/></g>
+<!-- namaste hands -->
+<g stroke="#4a1508" stroke-width="2.800" stroke-linejoin="round" stroke-linecap="round">
+<path d="M58 340C66 306 96 292 128 286L142 306C118 316 104 326 98 340Z" fill="url(#kurta)"/>
+<path d="M242 340C234 306 204 292 172 286L158 306C182 316 196 326 202 340Z" fill="url(#kurta)"/>
+<path d="M150 214C141 218 137 236 136 252C133 266 124 276 122 288L140 310L150 304Z" fill="#eeb082"/>
+<path d="M150 214C159 218 163 236 164 252C167 266 176 276 178 288L160 310L150 304Z" fill="#dc9864"/>
+<path d="M136 254C128 254 125 266 131 272M164 254C172 254 175 266 169 272" fill="none" stroke-width="2.200"/>
+<path d="M143 228V256M157 228V256" fill="none" stroke="#a45a30" stroke-width="1.800"/>
+<path d="M119 285L142 312" stroke="url(#gold)" stroke-width="7"/><path d="M181 285L158 312" stroke="url(#gold)" stroke-width="7"/>
+</g>
+</svg>

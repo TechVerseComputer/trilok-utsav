@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { esc, bi, normalizePhone, normalizeUtr, upiLink, rupees, toCsv, waLink, payLink, payVpa, qrOnly } from '../src/lib/util.ts';
+import { esc, bi, normalizePhone, normalizeFlat, normalizeUtr, upiLink, rupees, toCsv, waLink, payLink, payVpa, qrOnly } from '../src/lib/util.ts';
 // pay link must equal the printed QR exactly, even if Settings has the ID in lower case
 const QR = 'upi://pay?pa=Getepay.tbsblmqr498283@icici&pn=Getepay.tbsblmqr498283@icici';
 assert.equal(payLink('getepay.tbsblmqr498283@icici', 'Trilok Heights'), QR);
@@ -20,6 +20,11 @@ assert.equal(normalizeUtr('ab'), null);
 assert.equal(upiLink('x@okaxis', 'Trilok Heights'), 'upi://pay?pa=x@okaxis&pn=Trilok%20Heights');
 assert.equal(rupees(1100), '₹1,100');
 assert.equal(rupees(-2600), '−₹2,600');
+assert.equal(rupees(1234.5), '₹1,234.50');
+for (const [w, f] of [['A', '101'], ['', 'A-101'], ['a', 'a 101'], ['A wing', '101'], ['', 'Flat no. A/101']]) assert.deepEqual(normalizeFlat(w, f), { wing: 'A', flat_no: '101' });
+assert.deepEqual(normalizeFlat('', '1001'), { wing: null, flat_no: '1001' });
+assert.deepEqual(normalizeFlat('B', 'A-101'), { wing: 'B', flat_no: 'A-101' });
+assert.equal(toCsv([[-3400.5, '-3400']]), '\ufeff-3400.5,\'-3400');   // a negative balance stays a number in Excel
 assert.equal(toCsv([['=1+1', '+919876543210', 'a,b']]), '﻿\'=1+1,+919876543210,"a,b"');
 console.log('lib: all passed');
 
@@ -47,6 +52,10 @@ b = book(all, { kind: 'expense', to: '2027-01-10' });
 assert.equal(b.expense, 4500); assert.equal(b.closing, -4500);
 const s = summary(all);
 assert.equal(s.byMode.cash, -4500); assert.equal(s.byMode.bank, 10000); assert.equal(s.byMode.upi, 1100);
-assert.equal(s.byCategory.Decoration.amount, 4500);
+assert.equal(s.byCategory['expense:Decoration'].amount, 4500);
+// one head used for money in and out stays two rows; paise don't drift; voucher 2 before 10 on the same day
+const both = fromLedger([10, 2, 3].map((id, i) => ({ id, on_date: '2027-01-02', kind: i ? 'income' : 'expense', category: 'Miscellaneous', mode: 'cash', amount: i ? (i === 1 ? '0.10' : '0.20') : '50' })));
+assert.deepEqual(Object.values(summary(both).byCategory).map((c) => [c.kind, c.amount]), [['expense', 50], ['income', 0.3]]);
+assert.deepEqual(book(both, {}).rows.map((r) => [r.id, r.balance]), [[2, 0.1], [3, 0.3], [10, -49.7]]);
 assert.deepEqual(perDay(all, 'income', '2027-01-05', 3).map((d) => d.amount), [0, 1100, 0]);
 console.log('ledger: all passed');

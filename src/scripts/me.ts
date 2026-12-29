@@ -1,7 +1,7 @@
 // Member page: own profile, own donation payment, own sign-ups. RLS limits every query to this user's rows.
 import { sb, configured, signIn } from '../lib/supabase';
 import { saveQr } from '../lib/saveqr';
-import { bi, esc, normalizePhone, normalizeUtr, payLink, qrOnly, waLink, rupees, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
+import { bi, esc, normalizePhone, normalizeFlat, normalizeUtr, payLink, qrOnly, waLink, rupees, KINDS, STATUS, PAY_DEFAULT } from '../lib/util';
 
 type Row = Record<string, any>;
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -35,6 +35,10 @@ photo.addEventListener('change', () => {
   preview.src = URL.createObjectURL(f); preview.hidden = false;
 });
 $('[name=kind]').addEventListener('change', hint);
+{ // home page card → that event already chosen (remembered while Google sign-in takes the member away and back)
+  const k = new URLSearchParams(location.search).get('kind') ?? sessionStorage.getItem('kind');
+  if (k && KINDS[k]) { $<HTMLSelectElement>('[name=kind]').value = k; sessionStorage.setItem('kind', k); }
+}
 hint();
 
 async function load() {
@@ -148,7 +152,8 @@ $('#profile-form').addEventListener('submit', async (e) => {
   const fd = new FormData(e.target as HTMLFormElement);
   const phone = normalizePhone(String(fd.get('phone')));
   if (!phone) return say('Enter a valid 10-digit mobile number.', 'वैध १० अंकी मोबाईल नंबर टाका.');
-  const row = { full_name: String(fd.get('full_name')).trim(), phone, wing: String(fd.get('wing')).trim().toUpperCase() || null, flat_no: String(fd.get('flat_no')).trim().toUpperCase() };
+  const row = { full_name: String(fd.get('full_name')).trim(), phone, ...normalizeFlat(String(fd.get('wing')), String(fd.get('flat_no'))) };
+  if (!row.full_name || !row.flat_no) return say('Enter your name and flat number.', 'नाव आणि फ्लॅट नंबर टाका.');
   const { error } = await sb.from('profiles').update(row).eq('id', uid);
   if (error) return sayErr(error);
   Object.assign(me, row);
@@ -175,6 +180,7 @@ $('#reg-form').addEventListener('submit', async (e) => {
   const form = e.target as HTMLFormElement;
   if (!profileDone()) return say('Save your profile first.', 'आधी तुमची माहिती जतन करा.');
   const fd = new FormData(form), btn = form.querySelector('button')!;
+  if (!String(fd.get('participant')).trim()) return say('Enter the name.', 'नाव टाका.');
   const file = fd.get('kind') === 'felicitation' ? photo.files?.[0] : undefined;
   btn.disabled = true;
   try {
@@ -186,9 +192,10 @@ $('#reg-form').addEventListener('submit', async (e) => {
       if (up.error) return say(`Photo upload failed: ${up.error.message}`, `फोटो अपलोड झाला नाही: ${up.error.message}`);
     }
     const { error } = await sb.from('registrations').insert({ kind: fd.get('kind'), participant: String(fd.get('participant')).trim(), details: String(fd.get('details')).trim(), photo: path });
-    if (error) { if (path) await sb.storage.from('docs').remove([path]); return sayErr(error); }   // don't leave an orphan photo
+    if (error) { if (path) await sb.storage.from('docs').remove([path]); return error.message.includes('kind_check') ? say('This sign-up is not open yet. Please try again later or contact the committee.', 'ही नावनोंदणी अजून सुरू झालेली नाही. कृपया नंतर प्रयत्न करा किंवा समितीशी संपर्क साधा.') : sayErr(error); }   // don't leave an orphan photo
   } finally { btn.disabled = false; }
-  form.reset(); clearPhoto(); hint();
+  form.reset(); $<HTMLSelectElement>('[name=kind]').value = String(fd.get('kind'));   // stay on the same event for the next name
+  clearPhoto(); hint();
   say('Name registered!', 'नाव नोंदवले!', true);
   loadRegs();
 });

@@ -28,8 +28,11 @@ export function fromPayments(pays: Row[], label: (userId: string) => string): En
     kind: 'income', category: DONATION, party: label(p.user_id), mode: p.method === 'cash' ? 'cash' : 'upi', amount: Number(p.amount), ref: p.utr ?? '', note: '' }));
 }
 
+/** Round to paise: plain JS sums drift (0.1 + 0.2). */
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
 /** Oldest first; same day keeps a stable order. */
-export const sortEntries = (e: Entry[]) => [...e].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
+export const sortEntries = (e: Entry[]) => [...e].sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key, 'en', { numeric: true }));   // voucher 2 before voucher 10
 
 /** Everything except the date range (that is applied separately so the opening balance can use earlier rows). */
 function matches(e: Entry, f: Filter) {
@@ -42,21 +45,21 @@ function matches(e: Entry, f: Filter) {
 export function book(all: Entry[], f: Filter) {
   const sel = sortEntries(all).filter((e) => matches(e, f));
   const signed = (e: Entry) => (e.kind === 'income' ? e.amount : -e.amount);
-  const opening = sel.filter((e) => f.from && e.date < f.from).reduce((s, e) => s + signed(e), 0);
+  const opening = r2(sel.filter((e) => f.from && e.date < f.from).reduce((s, e) => s + signed(e), 0));
   let bal = opening;
-  const rows = sel.filter((e) => (!f.from || e.date >= f.from) && (!f.to || e.date <= f.to)).map((e) => ({ ...e, balance: (bal += signed(e)) }));
-  const income = rows.filter((e) => e.kind === 'income').reduce((s, e) => s + e.amount, 0);
-  const expense = rows.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount, 0);
-  return { rows, opening, income, expense, closing: opening + income - expense };
+  const rows = sel.filter((e) => (!f.from || e.date >= f.from) && (!f.to || e.date <= f.to)).map((e) => ({ ...e, balance: (bal = r2(bal + signed(e))) }));
+  const income = r2(rows.filter((e) => e.kind === 'income').reduce((s, e) => s + e.amount, 0));
+  const expense = r2(rows.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount, 0));
+  return { rows, opening, income, expense, closing: r2(opening + income - expense) };
 }
 
-/** Net money per mode (cash in hand, UPI/bank balance) and totals per category. */
+/** Net money per mode (cash in hand, UPI/bank balance) and totals per head. A head used for both income and expense gives two rows. */
 export function summary(all: Entry[]) {
-  const byMode: Record<string, number> = {}, byCategory: Record<string, { kind: string; amount: number; count: number }> = {};
+  const byMode: Record<string, number> = {}, byCategory: Record<string, { name: string; kind: string; amount: number; count: number }> = {};
   for (const e of all) {
-    byMode[e.mode] = (byMode[e.mode] ?? 0) + (e.kind === 'income' ? e.amount : -e.amount);
-    const c = (byCategory[e.category] ??= { kind: e.kind, amount: 0, count: 0 });
-    c.amount += e.amount; c.count++;
+    byMode[e.mode] = r2((byMode[e.mode] ?? 0) + (e.kind === 'income' ? e.amount : -e.amount));
+    const c = (byCategory[`${e.kind}:${e.category}`] ??= { name: e.category, kind: e.kind, amount: 0, count: 0 });
+    c.amount = r2(c.amount + e.amount); c.count++;
   }
   return { byMode, byCategory };
 }
@@ -67,7 +70,7 @@ export function perDay(all: Entry[], kind: Entry['kind'], end: string, days: num
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(`${end}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - i);
     const date = d.toISOString().slice(0, 10);
-    out.push({ date, amount: all.filter((e) => e.kind === kind && e.date === date).reduce((s, e) => s + e.amount, 0) });
+    out.push({ date, amount: r2(all.filter((e) => e.kind === kind && e.date === date).reduce((s, e) => s + e.amount, 0)) });
   }
   return out;
 }
