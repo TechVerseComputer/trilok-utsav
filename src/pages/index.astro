@@ -26,7 +26,7 @@ const kinds = [
   ['solo_dance', 'Solo & Group Dance', 'सोलो व ग्रुप डान्स', 'Cultural performances and dance competition.', 'विविध सांस्कृतिक सादरीकरणे आणि नृत्य स्पर्धा.'],
   ['singing', 'Singing', 'गायन', 'Devotional songs, bhavgeet and other singing.', 'भक्तिगीत, भावगीत आणि अन्य गायन स्पर्धा.'],
   ['felicitation', 'Student Felicitation', 'विद्यार्थी गौरव', '10th/12th passed this year, or State / International level champions.', 'यावर्षी १०वी/१२वी उत्तीर्ण, किंवा राज्य / आंतरराष्ट्रीय स्तरावरील विजेते.'],
-  ['elder', 'Felicitation of Elders 75+', 'ज्येष्ठांचा गौरव ७५+', 'Give the names of the men in your home who are above 75 years.', 'आपल्या घरातील ७५ वर्षांवरील पुरुष मंडळींची नावे येथे नोंदवा.'],
+  ['elder', 'Felicitation of Elders 75+', 'ज्येष्ठांचा गौरव ७५+', 'Give the names of the elders (men and women) in your home who are above 75.', 'आपल्या घरातील ७५ वर्षांवरील ज्येष्ठ स्त्री-पुरुषांची नावे येथे नोंदवा.'],
 ];
 ---
 <Base title="Trilok Utsav 2027 — त्रिलोक उत्सव २०२७">
@@ -115,7 +115,7 @@ const kinds = [
     </template>
     <template id="note-elder">
         <h4><T en="Felicitation of elders — registration" mr="ज्येष्ठांचा गौरव – नावनोंदणी" /></h4>
-        <p><T en="Please register the names of the men in your home who are above 75 years of age, by 10 January 2027." mr="आपल्या घरातील ७५ वर्षांवरील पुरुष मंडळींची नावे १० जानेवारी २०२७ पर्यंत नोंदवा." /></p>
+        <p><T en="Please register the names of the elders (men and women) in your home who are above 75 years of age, by 10 January 2027." mr="आपल्या घरातील ७५ वर्षांवरील ज्येष्ठ स्त्री-पुरुषांची नावे १० जानेवारी २०२७ पर्यंत नोंदवा." /></p>
         <p><a class="btn btn-sm btn-primary" href="/me/?kind=elder#signup"><T en="Register a name" mr="नाव नोंदवा" /> →</a></p>
     </template>
     <dialog class="pd" id="prog-dlg" aria-labelledby="pd-title">
@@ -140,7 +140,7 @@ const kinds = [
     <div class="grid kinds">
       {kinds.map(([key, en, mr, den, dmr], i) => (
         <a class:list={['kind', `k${i + 1}`, 'reveal']} href={`/me/?kind=${key}#signup`} data-tilt>
-          <img src={`/signup/${i + 1}.webp`} alt="" width="300" height="340" loading="lazy" />
+          <img src={`/signup/${key === 'elder' ? 6 : i + 1}.webp`} alt="" width="300" height="340" loading="lazy" />
           <div class="kt">
             <h3><T en={en} mr={mr} /></h3>
             <p><T en={den} mr={dmr} /></p>
@@ -353,6 +353,7 @@ const kinds = [
   .k3 { background: linear-gradient(135deg, #3164f7, #5e37ed 45%, #510474); }
   .k4 { background: linear-gradient(135deg, #03bf99, #02aeb6 45%, #00396c); }
   .k5 { background: linear-gradient(135deg, #f5a300, #d1430a 50%, #7a0c2e); grid-column: 1 / -1; }
+  .k5 img { object-position: right bottom; }
 
   /* ── Content cards from the admin ── */
   .grid[data-kind] { margin-top: 1.5rem; }

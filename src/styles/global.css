@@ -72,7 +72,7 @@ textarea { min-height: 80px; resize: vertical; }
 .alert { padding: .8rem 1rem; border-radius: 12px; background: #fff1e6; border: 1px solid #ffc999; font-weight: 600; }
 .alert.ok { background: #ecfdf3; border-color: #a6f4c5; color: var(--ok); }
 .pill { display: inline-block; padding: .15rem .65rem; border-radius: 999px; font-size: .8rem; font-weight: 700; background: #f5ede4; color: var(--muted); }
-.pill.pending { background: #fef7c3; color: var(--wait); }
+.pill.pending, .pill.part { background: #fef7c3; color: var(--wait); }
 .pill.verified, .pill.approved { background: #dcfae6; color: var(--ok); }
 .pill.rejected { background: #fee4e2; color: var(--bad); }
 

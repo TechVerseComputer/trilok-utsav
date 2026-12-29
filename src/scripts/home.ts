@@ -23,7 +23,7 @@ tick();
 setInterval(tick, 30_000);
 
 /** Artwork (public/programme/N.webp) and emoji for a schedule item, guessed from its title. Order matters: "Dance & Singing Prizes" is a prize. */
-const ART: [RegExp, number, string][] = [[/elder|senior|75|ज्येष्ठ/i, 9, '🙏'], [/flag/i, 1, '🇮🇳'], [/puja|aarti|pooja/i, 2, '🙏'], [/game/i, 3, '🎯'], [/haldi|kunku/i, 4, '🌺'], [/lucky|draw/i, 5, '🎁'],
+const ART: [RegExp, number, string][] = [[/elder|senior|75|ज्येष्ठ/i, 10, '🙏'], [/flag/i, 1, '🇮🇳'], [/puja|aarti|pooja/i, 2, '🙏'], [/game/i, 3, '🎯'], [/haldi|kunku/i, 4, '🌺'], [/lucky|draw/i, 5, '🎁'],
   [/prize|award|felicit|winner/i, 7, '🏆'], [/cultur|bhakti|sing|song|music|dance/i, 6, '🎶'], [/prasad|food|lunch|dinner/i, 8, '🍽️']];
 const art = (x: Row) => ART.find(([r]) => r.test(`${x.title_en} ${x.title_mr}`));
 
@@ -39,7 +39,7 @@ const openItem = (i: number) => {
   $('#pd-title')!.innerHTML = bi(x.title_en, x.title_mr);
   $('#pd-body')!.innerHTML = x.body_en || x.body_mr ? bi(x.body_en, x.body_mr || x.body_en) : '';
   // committee notes (templates in index.astro) for the programme this card is about
-  const notes = a?.[1] === 2 ? ['puja'] : a?.[1] === 6 ? ['dance'] : a?.[1] === 7 ? ['dance', 'felicitation'] : a?.[1] === 9 ? ['elder'] : [];
+  const notes = a?.[1] === 2 ? ['puja'] : a?.[1] === 6 ? ['dance'] : a?.[1] === 7 ? ['dance', 'felicitation'] : a?.[1] === 10 ? ['elder'] : [];
   $('#pd-notes')!.replaceChildren(...notes.map((k) => {
     const box = document.createElement('section');
     box.append(($(`#note-${k}`) as HTMLTemplateElement).content.cloneNode(true));

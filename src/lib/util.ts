@@ -78,6 +78,6 @@ export const KINDS: Record<string, { en: string; mr: string; hintEn: string; hin
 };
 
 export const STATUS: Record<string, [string, string]> = {
-  pending: ['Waiting for check', 'तपासणी बाकी'], verified: ['Paid ✓', 'भरले ✓'], approved: ['Confirmed ✓', 'निश्चित ✓'], rejected: ['Rejected', 'नाकारले'],
+  pending: ['Waiting for check', 'तपासणी बाकी'], part: ['Part paid', 'अंशतः भरले'], verified: ['Paid ✓', 'भरले ✓'], approved: ['Confirmed ✓', 'निश्चित ✓'], rejected: ['Rejected', 'नाकारले'],
 };
 

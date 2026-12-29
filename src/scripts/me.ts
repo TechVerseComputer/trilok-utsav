@@ -87,36 +87,42 @@ async function loadPay() {
   // .eq(user_id): admins may read every row (for the admin panel), but My Account shows only your own
   const { data, error } = await sb.from('payments').select('*').eq('user_id', uid).order('id', { ascending: false });
   if (error) return sayErr(error);
-  const live = data.find((x) => x.status !== 'rejected');
-  const rej = data.find((x) => x.status === 'rejected');
-  $('#pay-status').innerHTML = live
-    ? `<p>${pill(live.status)} ${bi(rupees(live.amount), rupees(live.amount, 'mr'))} · ${live.method === 'cash' ? bi('Cash', 'रोख') : `UTR ${esc(live.utr)}`}</p>
-       ${live.status === 'verified' ? `<button type="button" class="btn btn-sm" id="rc-open">${bi('View receipt', 'पावती पहा')}</button>` : ''}
-       ${live.status === 'pending' ? `<p class="muted">${bi('The committee will check and confirm your payment.', 'समिती तुमचे पेमेंट तपासून निश्चित करेल.')}</p>` : `<p>${bi('Thank you for your contribution! 🙏', 'आपल्या देणगीबद्दल धन्यवाद! 🙏')}</p>`}`
-    : rej ? `<p class="alert">${bi('Your last payment was not accepted.', 'तुमचे मागील पेमेंट स्वीकारले गेले नाही.')} ${esc(rej.note ?? '')}</p>`
-    : !profileDone() ? `<p class="muted">${bi('Save your profile first.', 'आधी तुमची माहिती जतन करा.')}</p>` : '';
-  paid = live?.status === 'verified' ? live : null;
-  const canPay = !live && profileDone();
+  // the flat's total includes what others in the family paid; without docs/migrations/007 only your own payments count
+  const flatPaid = await sb.rpc('my_flat_paid'), own = data.filter((x) => x.status === 'verified').reduce((t, x) => t + Number(x.amount), 0);
+  const got = flatPaid.error ? own : Number(flatPaid.data);
+  const live = data.filter((x) => x.status !== 'rejected'), pending = live.some((x) => x.status === 'pending'), rej = data[0]?.status === 'rejected' ? data[0] : null;
+  due = Math.max(0, Math.round((Number(set.fee) - got) * 100) / 100); paidRows = live.filter((x) => x.status === 'verified');
+  const part = got > 0 && due > 0;
+  $('#pay-status').innerHTML = live.map((x) => `<p>${pill(x.status === 'verified' && part ? 'part' : x.status)} ${bi(rupees(x.amount), rupees(x.amount, 'mr'))} · ${x.method === 'cash' ? bi('Cash', 'रोख') : `UTR ${esc(x.utr)}`}
+        ${x.status === 'verified' ? `<button type="button" class="btn btn-sm" data-rc="${x.id}">${bi('View receipt', 'पावती पहा')}</button>` : ''}</p>`).join('')
+    + (pending ? `<p class="muted">${bi('The committee will check and confirm your payment.', 'समिती तुमचे पेमेंट तपासून निश्चित करेल.')}</p>` : '')
+    + (part ? `<p>${bi(`${rupees(got)} received for your flat. Balance due: `, `तुमच्या फ्लॅटचे ${rupees(got, 'mr')} मिळाले. बाकी: `)}<b>${bi(rupees(due), rupees(due, 'mr'))}</b></p>` : '')
+    + (got > 0 && !due ? `<p>${paidRows.length ? '' : `${pill('verified')} ${bi('Your flat’s donation is already received.', 'तुमच्या फ्लॅटची देणगी मिळाली आहे.')} `}${bi('Thank you for your contribution! 🙏', 'आपल्या देणगीबद्दल धन्यवाद! 🙏')}</p>` : '')
+    + (rej ? `<p class="alert">${bi('Your last payment was not accepted.', 'तुमचे मागील पेमेंट स्वीकारले गेले नाही.')} ${esc(rej.note ?? '')}</p>` : '')
+    + (!profileDone() && !live.length ? `<p class="muted">${bi('Save your profile first.', 'आधी तुमची माहिती जतन करा.')}</p>` : '');
+  const canPay = !pending && due > 0 && profileDone();
   $('#pay-form').hidden = !canPay;
   if (canPay) {
     { const q = $<HTMLImageElement>('#qr'); q.src = set.qr_url || PAY_DEFAULT.qr; q.hidden = false; }
-    document.querySelectorAll<HTMLElement>('.upi-amt').forEach((el) => (el.textContent = rupees(set.fee, el.closest('.mr') ? 'mr' : 'en')));
+    document.querySelectorAll<HTMLElement>('.upi-amt').forEach((el) => (el.textContent = rupees(due, el.closest('.mr') ? 'mr' : 'en')));
     { const a = $<HTMLAnchorElement>('#upi'); a.href = payLink(set.upi_vpa, set.payee_name); a.hidden = qrOnly(set.upi_vpa); }
   }
 }
 
 // Donation receipt: shown once the committee verifies the payment. PDF via the browser's "Save as PDF" print option.
-let paid: Row | null = null;
+let paid: Row | null = null, paidRows: Row[] = [], due = 0;   // paid = the receipt being shown
 const rcNo = (p: Row) => `TU27-${String(p.id).padStart(4, '0')}`;
 const rcDate = (p: Row) => new Date(p.verified_at || p.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const rcFlat = () => `${me.wing ? me.wing + '-' : ''}${me.flat_no ?? ''}`;
 $('#pay-status').addEventListener('click', (e) => {
-  if (!paid || !(e.target as HTMLElement).closest('#rc-open')) return;
+  const id = (e.target as HTMLElement).closest<HTMLElement>('[data-rc]')?.dataset.rc;
+  paid = paidRows.find((x) => String(x.id) === id) ?? paid;
+  if (!id || !paid) return;
   const p = paid, row = (en: string, m: string, v: string, cls = '') => `<dt>${en} / ${m}</dt><dd class="${cls}">${v}</dd>`;
   $('#rc-body').innerHTML = `<div class="rc-head"><img src="/icons/icon-192.png" alt="" width="64" height="64" />
       <h2 id="rc-title">${esc(set.payee_name || 'Trilok Heights')} CHS</h2><p>Trilok Utsav 2027 · त्रिलोक उत्सव २०२७</p><p><b>Donation receipt / देणगी पावती</b></p></div>
     <dl>${row('Receipt no.', 'पावती क्र.', rcNo(p))}${row('Date', 'दिनांक', rcDate(p))}${row('Name', 'नाव', esc(me.full_name))}${row('Flat', 'फ्लॅट', esc(rcFlat()))}
-      ${row('Amount', 'रक्कम', rupees(p.amount), 'rc-amt')}${row('Mode', 'पद्धत', p.method === 'cash' ? 'Cash / रोख' : 'UPI')}${p.utr ? row('UTR', 'UTR', esc(p.utr)) : ''}</dl>
+      ${row('Amount', 'रक्कम', rupees(p.amount), 'rc-amt')}${Number(p.amount) < Number(set.fee) ? row('Type', 'प्रकार', 'Part payment / अंशतः') + row('Balance due', 'बाकी', rupees(due)) : ''}${row('Mode', 'पद्धत', p.method === 'cash' ? 'Cash / रोख' : 'UPI')}${p.utr ? row('UTR', 'UTR', esc(p.utr)) : ''}</dl>
     <p class="rc-foot">Thank you for your contribution! 🙏<br>आपल्या देणगीबद्दल धन्यवाद!</p>`;
   $<HTMLDialogElement>('#receipt').showModal();
 });
@@ -168,7 +174,7 @@ $('#utr-form').addEventListener('submit', async (e) => {
   const form = e.target as HTMLFormElement;
   const utr = normalizeUtr(String(new FormData(form).get('utr')));
   if (!utr) return say('Enter the transaction ID exactly as shown in your UPI app.', 'UPI ॲपमध्ये दिसतो तसाच ट्रान्झॅक्शन आयडी टाका.');
-  const { error } = await sb.from('payments').insert({ utr, amount: set.fee });
+  const { error } = await sb.from('payments').insert({ utr, amount: due });
   if (error) return error.message.includes('payments_utr') ? say('This transaction ID is already used.', 'हा ट्रान्झॅक्शन आयडी आधीच वापरला आहे.') : sayErr(error);
   form.reset();
   say('Payment submitted. The committee will confirm it soon.', 'पेमेंट नोंदवले. समिती लवकरच ते निश्चित करेल.', true);

@@ -23,9 +23,10 @@ export function fromLedger(rows: Row[]): Entry[] {
   return rows.map((r) => ({ key: `l${r.id}`, id: r.id, auto: false, date: String(r.on_date), kind: r.kind, category: r.category,
     party: r.party ?? '', mode: r.mode, amount: Number(r.amount), ref: r.ref ?? '', note: r.note ?? '' }));
 }
-export function fromPayments(pays: Row[], label: (userId: string) => string): Entry[] {
+/** A donation smaller than the fee is noted as a part payment; the book always takes the amount really received. */
+export function fromPayments(pays: Row[], label: (userId: string) => string, fee = 0): Entry[] {
   return pays.filter((p) => p.status === 'verified').map((p) => ({ key: `p${p.id}`, id: p.id, auto: true, date: istDate(p.verified_at ?? p.created_at),
-    kind: 'income', category: DONATION, party: label(p.user_id), mode: p.method === 'cash' ? 'cash' : 'upi', amount: Number(p.amount), ref: p.utr ?? '', note: '' }));
+    kind: 'income', category: DONATION, party: label(p.user_id), mode: p.method === 'cash' ? 'cash' : 'upi', amount: Number(p.amount), ref: p.utr ?? '', note: Number(p.amount) < fee ? 'Part payment' : '' }));
 }
 
 /** Round to paise: plain JS sums drift (0.1 + 0.2). */

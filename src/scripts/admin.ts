@@ -93,17 +93,24 @@ async function refresh() {
 }
 
 const paidIds = () => new Set(pays.filter((x) => x.status === 'verified').map((x) => x.user_id));
-/** Distinct flats (wing + flat no.) — two family members of one flat count once. */
-/** One donation covers the whole flat, whoever in the family paid it. */
-const payersOf = (status: string) => {
-  const ids = new Set(pays.filter((x) => x.status === status).map((x) => x.user_id)), flats = new Set(members.filter((m) => ids.has(m.id) && m.flat_no).map(flat));
-  return (m: Row) => ids.has(m.id) || (!!m.flat_no && flats.has(flat(m)));
-};
-/** Other donations (pending or verified) from the same flat: a likely double payment. */
-const sameFlat = (userId: string, exceptId?: number) => { const f = byId(userId)?.flat_no && flat(byId(userId)); return pays.filter((x) => x.id !== exceptId && x.status !== 'rejected' && (x.user_id === userId || (f && flat(byId(x.user_id)) === f))); };
+/** Donation position per flat (the whole family together; a member without a flat number counts alone): money received, balance due, state. */
+function donations() {
+  const key = (m?: Row) => (m?.flat_no ? flat(m) : m?.id), fee = Number(set.fee ?? 0), got = new Map<string, number>(), all = new Map<string, number>(), waiting = new Set<string>();
+  const add = (t: Map<string, number>, k: string, v: number) => t.set(k, Math.round(((t.get(k) ?? 0) + v) * 100) / 100);
+  for (const x of pays) {
+    const k = key(byId(x.user_id));
+    if (x.status === 'rejected') continue;
+    add(all, k, Number(x.amount));
+    x.status === 'verified' ? add(got, k, Number(x.amount)) : waiting.add(k);
+  }
+  const paid = (m?: Row) => got.get(key(m)) ?? 0, due = (m?: Row) => Math.max(0, Math.round((fee - paid(m)) * 100) / 100);
+  return { paid, due, pending: (m?: Row) => waiting.has(key(m)), over: (m?: Row) => (all.get(key(m)) ?? 0) > fee,   // over: likely paid twice
+    state: (m?: Row) => (!paid(m) ? '' : due(m) ? 'part' : 'verified') as '' | 'part' | 'verified' };
+}
+/** Distinct flats (wing + flat no.): two family members of one flat count once. */
 const flatsOf = (ms: Row[]) => new Set(ms.filter((m) => m?.flat_no).map((m) => flat(m))).size;
 
-const entries = (): Entry[] => [...fromLedger(ledger), ...fromPayments(pays, (id) => { const p = byId(id); return `${flat(p)} ${p?.full_name ?? ''}`.trim(); })];
+const entries = (): Entry[] => [...fromLedger(ledger), ...fromPayments(pays, (id) => { const p = byId(id); return `${flat(p)} ${p?.full_name ?? ''}`.trim(); }, Number(set.fee ?? 0))];
 const kpi = (en: string, mr: string, v: string | number, sub = '', c = '') => `<div class="kpi"${c ? ` style="--c:${c}"` : ''}><small>${bi(en, mr)}</small><b>${esc(v)}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
 const barRow = (label: string, v: number, max: number, text: string, c = '') => `<div class="b"><span>${label}</span><b>${text}</b><i style="--w:${max ? Math.max(2, (v / max) * 100) : 0}%${c ? `;--c:${c}` : ''}"></i></div>`;
 const MODE: Record<string, [string, string]> = { cash: ['Cash in hand', 'रोख शिल्लक'], upi: ['UPI', 'UPI'], bank: ['Bank', 'बँक'], cheque: ['Cheque', 'चेक'] };
@@ -141,10 +148,12 @@ function renderCounts() {
 }
 
 function renderDash() {
-  const all = entries(), b = book(all, {}), paid = paidIds(), paidFlats = flatsOf(members.filter((m) => paid.has(m.id))), totalFlats = flatsOf(members);
+  const all = entries(), b = book(all, {}), d = donations(), totalFlats = flatsOf(members);
+  const paidFlats = flatsOf(members.filter((m) => d.state(m) === 'verified')), partFlats = flatsOf(members.filter((m) => d.state(m) === 'part'));
+  const dueTotal = [...new Map(members.filter((m) => m.flat_no).map((m) => [flat(m), d.due(m)])).values()].reduce((a, v) => a + v, 0);
   const pend = pays.filter((x) => x.status === 'pending');
   $('#kpis').innerHTML = [
-    kpi('Total collected', 'एकूण जमा', rupees(b.income), bi(`${paidFlats} flats + other`, `${paidFlats} फ्लॅट + इतर`), '#12b76a'),
+    kpi('Total collected', 'एकूण जमा', rupees(b.income), bi(`${paidFlats} flats${partFlats ? ` + ${partFlats} part` : ''} + other`, `${paidFlats} फ्लॅट${partFlats ? ` + ${partFlats} अंशतः` : ''} + इतर`), '#12b76a'),
     kpi('Total spent', 'एकूण खर्च', rupees(b.expense), bi(`${ledger.filter((x) => x.kind === 'expense').length} vouchers`, `${ledger.filter((x) => x.kind === 'expense').length} व्हाउचर`), '#e5197a'),
     kpi('Balance', 'शिल्लक', rupees(b.closing), bi('in hand + bank', 'हातात + बँकेत'), '#7209b7'),
     kpi('To check', 'तपासणी बाकी', pend.length, rupees(pend.reduce((a, x) => a + Number(x.amount), 0)), '#f79009'),
@@ -164,7 +173,7 @@ function renderDash() {
   </svg>`;
 
   const pct = totalFlats ? Math.round((paidFlats / totalFlats) * 100) : 0;
-  $('#goal').innerHTML = `<div class="ring"><div style="--p:${pct}"><b>${pct}%</b></div><p>${`<b>${paidFlats} / ${totalFlats}</b> ` + bi('registered flats have paid.', 'नोंदणीकृत फ्लॅटनी देणगी दिली.')}<br><small class="muted">${bi('Target', 'लक्ष्य')} ${rupees(totalFlats * Number(set.fee ?? 0))}</small></p></div>`;
+  $('#goal').innerHTML = `<div class="ring"><div style="--p:${pct}"><b>${pct}%</b></div><p>${`<b>${paidFlats} / ${totalFlats}</b> ` + bi('registered flats have paid in full.', 'नोंदणीकृत फ्लॅटनी पूर्ण देणगी दिली.')}${partFlats ? `<br>${bi(`${partFlats} paid in part`, `${partFlats} फ्लॅटनी अंशतः भरले`)}` : ''}<br><small>${bi('Balance due', 'बाकी रक्कम')} <b>${rupees(dueTotal)}</b></small><br><small class="muted">${bi('Target', 'लक्ष्य')} ${rupees(totalFlats * Number(set.fee ?? 0))}</small></p></div>`;
 
   const { byMode, byCategory } = summary(all);
   const modeMax = Math.max(1, ...Object.values(byMode).map(Math.abs));
@@ -185,8 +194,8 @@ function renderDash() {
 }
 
 // Polite Marathi reminder for a member whose flat hasn't paid yet.
-const reminder = (m: Row) => `नमस्कार ${m.full_name || ''} 🙏
-त्रिलोक उत्सव २०२७ (२६ जानेवारी) साठी फ्लॅट ${flat(m)} ची देणगी ${rupees(set.fee)} अजून बाकी आहे.
+const reminder = (m: Row, paid: number, due: number) => `नमस्कार ${m.full_name || ''} 🙏
+त्रिलोक उत्सव २०२७ (२६ जानेवारी) साठी फ्लॅट ${flat(m)} ची ${paid ? `उर्वरित देणगी ${rupees(due)} बाकी आहे (${rupees(paid)} मिळाले, धन्यवाद).` : `देणगी ${rupees(due)} अजून बाकी आहे.`}
 कृपया येथे UPI ने भरा आणि UTR नोंदवा:
 ${location.origin}/me/#pay
 
@@ -194,19 +203,18 @@ ${location.origin}/me/#pay
 सांस्कृतिक समिती, त्रिलोक हाइट्स`;
 
 function renderPays() {
-  const f = $<HTMLSelectElement>('#pay-filter').value;
+  const f = $<HTMLSelectElement>('#pay-filter').value, d = donations();
   if (f === 'unpaid') {
-    const paid = payersOf('verified'), pend = payersOf('pending');
-    const q = qv('#pay-q'), rows = members.filter((x) => !paid(x) && has(q, flat(x), x.full_name, x.email, x.phone));
-    $('#pay-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Phone', 'फोन')}</th><th></th><th>${bi('Remind', 'आठवण')}</th></tr></thead><tbody>${rows.map((x) =>
-      `<tr><td>${esc(flat(x))}</td><td>${esc(x.full_name || x.email)}</td><td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : ''}</td><td>${pend(x) ? pill('pending') : ''}</td>
-       <td>${x.phone && !pend(x) ? `<a class="btn btn-sm wa" href="${esc(waLink(reminder(x), x.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">${bi('Everyone has paid. 🎉', 'सर्वांनी देणगी दिली. 🎉')}</td></tr>`}</tbody>`;
+    const q = qv('#pay-q'), rows = members.filter((x) => d.due(x) > 0 && has(q, flat(x), x.full_name, x.email, x.phone));
+    $('#pay-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Phone', 'फोन')}</th><th>${bi('Balance due', 'बाकी रक्कम')}</th><th>${bi('Remind', 'आठवण')}</th></tr></thead><tbody>${rows.map((x) =>
+      `<tr><td>${esc(flat(x))}</td><td>${esc(x.full_name || x.email)}</td><td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : ''}</td><td><b>${rupees(d.due(x))}</b>${d.state(x) ? `<br>${pill('part')} <small>${rupees(d.paid(x))}</small>` : ''}${d.pending(x) ? `<br>${pill('pending')}` : ''}</td>
+       <td>${x.phone && !d.pending(x) ? `<a class="btn btn-sm wa" href="${esc(waLink(reminder(x, d.paid(x), d.due(x)), x.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">${bi('Everyone has paid. 🎉', 'सर्वांनी देणगी दिली. 🎉')}</td></tr>`}</tbody>`;
   } else {
     const q = qv('#pay-q'), rows = pays.filter((x) => (!f || x.status === f) && has(q, flat(byId(x.user_id)), byId(x.user_id)?.full_name, byId(x.user_id)?.phone, x.utr, x.amount));
     $('#pay-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Amount', 'रक्कम')}</th><th>UTR</th><th>${bi('When', 'केव्हा')}</th><th>${bi('Status', 'स्थिती')}</th><th></th></tr></thead><tbody>${rows.map((x) => {
       const p = byId(x.user_id);
-      return `<tr><td>${esc(flat(p))}</td><td>${esc(p?.full_name)}<br><small class="muted">${esc(p?.phone)}</small></td><td>${rupees(x.amount)}</td><td>${x.method === 'cash' ? bi('Cash', 'रोख') : esc(x.utr)}</td><td>${day(x.created_at)}</td><td>${pill(x.status)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}${x.status !== 'rejected' && sameFlat(x.user_id, x.id).length ? `<br><small class="neg">${bi('Flat has another payment', 'याच फ्लॅटचे दुसरे पेमेंट आहे')}</small>` : ''}</td>
-        <td>${x.status !== 'verified' ? `<button class="btn btn-sm" data-pay="verified" data-id="${x.id}">${bi('Verify', 'निश्चित')}</button>` : ''}${x.status !== 'rejected' ? `<button class="btn btn-sm btn-danger" data-pay="rejected" data-id="${x.id}">${bi('Reject', 'नाकारा')}</button>` : ''}</td></tr>`;
+      return `<tr><td>${esc(flat(p))}</td><td>${esc(p?.full_name)}<br><small class="muted">${esc(p?.phone)}</small></td><td>${rupees(x.amount)}${x.status === 'verified' && d.due(p) ? `<br><small>${bi(`${rupees(d.due(p))} due`, `${rupees(d.due(p))} बाकी`)}</small>` : ''}</td><td>${x.method === 'cash' ? bi('Cash', 'रोख') : esc(x.utr)}</td><td>${day(x.created_at)}</td><td>${pill(x.status === 'verified' && d.due(p) ? 'part' : x.status)}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}${x.status !== 'rejected' && d.over(p) ? `<br><small class="neg">${bi(`Flat total is above ${rupees(set.fee)}`, `फ्लॅटची एकूण रक्कम ${rupees(set.fee)} पेक्षा जास्त`)}</small>` : ''}</td>
+        <td>${x.status !== 'verified' ? `<button class="btn btn-sm" data-pay="verified" data-id="${x.id}">${bi('Verify', 'निश्चित')}</button>` : ''}${x.status !== 'rejected' ? `<button class="btn btn-sm" data-pay="amount" data-id="${x.id}">${x.status === 'pending' ? bi('Part paid', 'अंशतः') : bi('Correct amount', 'रक्कम बदला')}</button>` : ''}${x.status !== 'rejected' ? `<button class="btn btn-sm btn-danger" data-pay="rejected" data-id="${x.id}">${bi('Reject', 'नाकारा')}</button>` : ''}</td></tr>`;
     }).join('') || `<tr><td colspan="7" class="muted">${bi('Nothing here.', 'काही नाही.')}</td></tr>`}</tbody>`;
   }
   const cash = $<HTMLSelectElement>('#cash-member'), picked = cash.value;   // typing in the search box must not change who the cash is for
@@ -219,6 +227,14 @@ $('#pay-q').addEventListener('input', renderPays);
 $('#pay-table').addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pay]');
   if (!b) return;
+  if (b.dataset.pay === 'amount') {   // money really received differs from the entry: save that amount as verified
+    const x = pays.find((y) => String(y.id) === b.dataset.id)!, typed = prompt(`Amount received from ${flat(byId(x.user_id))} (₹) / प्रत्यक्ष मिळालेली रक्कम:`, String(Number(x.amount)));
+    if (typed === null) return;
+    const amount = Number(typed.replace(/[₹,\s]/g, ''));
+    if (!(amount > 0) || Math.round(amount * 100) !== Number((amount * 100).toFixed(6))) return say('Enter a correct amount, e.g. 500.', 'योग्य रक्कम टाका, उदा. 500.');
+    const { error } = await sb.from('payments').update({ amount, status: 'verified', note: null, verified_at: x.verified_at ?? new Date().toISOString() }).eq('id', x.id);
+    return error ? sayErr(error) : refresh();
+  }
   const status = b.dataset.pay!;
   let note: string | null = null;
   if (status === 'rejected') { note = prompt('Reason (shown to the member) / कारण:', 'Payment not found'); if (note === null) return; }
@@ -229,19 +245,22 @@ $('#pay-table').addEventListener('click', async (e) => {
 const cashForm = $<HTMLFormElement>('#cash-form');
 cashForm.addEventListener('submit', busy(cashForm, async () => {
   const fd = new FormData(cashForm), who = String(fd.get('user_id')), amt = Number(fd.get('amount'));
-  if (sameFlat(who).length && !confirm(`Flat ${flat(byId(who))} already has a donation entry. Add this cash as well?\n\nया फ्लॅटची देणगी आधीच नोंदवली आहे. तरीही रोख नोंदवायची?`)) return;
-  if (amt < Number(set.fee) && !confirm(`${rupees(amt)} is less than ${rupees(set.fee)}, but the flat will be marked as paid. Continue?\n\nरक्कम कमी आहे, तरी फ्लॅट "भरले" दिसेल. पुढे जायचे?`)) return;
+  const m = byId(who), d = donations();
+  if (d.pending(m) && !confirm(`Flat ${flat(m)} has a UPI payment waiting for check. Add this cash as well?\n\nया फ्लॅटचे UPI पेमेंट तपासणीसाठी बाकी आहे. तरीही रोख नोंदवायची?`)) return;
+  if (amt > d.due(m) && !confirm(`Flat ${flat(m)} has only ${rupees(d.due(m))} due. Record ${rupees(amt)} anyway?\n\nया फ्लॅटची बाकी फक्त ${rupees(d.due(m))} आहे. तरीही ${rupees(amt)} नोंदवायचे?`)) return;
   const { error } = await sb.from('payments').insert({ user_id: who, amount: amt, method: 'cash', status: 'verified', verified_at: new Date().toISOString() });
   if (error) return sayErr(error);
   cashForm.reset();
   say('Cash payment saved.', 'रोख देणगी जतन झाली.', true);
   await refresh();
 }));
+// picking a member fills in what the flat still owes
+$('#cash-member').addEventListener('change', () => { const m = byId($<HTMLSelectElement>('#cash-member').value); if (m) $<HTMLInputElement>('#cash-form [name=amount]').value = String(donations().due(m) || Number(set.fee)); });
 $('#pay-csv').addEventListener('click', () => {
-  const paid = payersOf('verified');
-  download('trilok-donations.csv', [['Flat', 'Name', 'Phone', 'Email', 'Paid', 'Amount', 'Method', 'UTR', 'Status'],
-    // one line per payment, so the Amount column adds up to the ledger
-    ...members.flatMap((m) => { const xs = pays.filter((y) => y.user_id === m.id && y.status !== 'rejected'); return (xs.length ? xs : [null]).map((x) => [flat(m), m.full_name, m.phone, m.email, paid(m) ? 'Yes' : 'No', x?.amount ?? '', x?.method ?? '', x?.utr ?? '', x?.status ?? '']); })]);
+  const d = donations(), seen = new Set<string>();
+  download('trilok-donations.csv', [['Flat', 'Name', 'Phone', 'Email', 'Paid', 'Amount', 'Method', 'UTR', 'Status', 'Balance due'],
+    // one line per payment, so Amount adds up to the ledger; Balance due only on a flat's first line, so it adds up too
+    ...members.flatMap((m) => { const xs = pays.filter((y) => y.user_id === m.id && y.status !== 'rejected'); return (xs.length ? xs : [null]).map((x) => { const k = m.flat_no ? flat(m) : m.id, first = !seen.has(k); seen.add(k); return [flat(m), m.full_name, m.phone, m.email, d.state(m) === 'verified' ? 'Yes' : d.state(m) ? 'Part' : 'No', x?.amount ?? '', x?.method ?? '', x?.utr ?? '', x?.status ?? '', first ? d.due(m) : '']; }); })]);
 });
 
 // Sign-ups: pick one event (or all, grouped event by event), filter by status, sort.
@@ -355,9 +374,9 @@ $<HTMLInputElement>('#qr-file').addEventListener('change', async (e) => {
 });
 
 function renderMembers() {
-  const paid = paidIds();
+  const d = donations();
   $('#mem-table').innerHTML = `<thead><tr><th>${bi('Flat', 'फ्लॅट')}</th><th>${bi('Name', 'नाव')}</th><th>${bi('Contact', 'संपर्क')}</th><th>${bi('Donation', 'देणगी')}</th><th>${bi('Role', 'भूमिका')}</th></tr></thead><tbody>${members.filter((m) => has(qv('#mem-q'), flat(m), m.full_name, m.email, m.phone)).map((m) =>
-    `<tr><td>${esc(flat(m))}</td><td>${esc(m.full_name)}</td><td>${esc(m.phone)}<br><small class="muted">${esc(m.email)}</small></td><td>${paid.has(m.id) ? pill('verified') : '—'}</td>
+    `<tr><td>${esc(flat(m))}</td><td>${esc(m.full_name)}</td><td>${esc(m.phone)}<br><small class="muted">${esc(m.email)}</small></td><td>${d.state(m) ? pill(d.state(m)) : '—'}${d.state(m) === 'part' ? `<br><small>${rupees(d.paid(m))} / ${rupees(set.fee)}</small>` : ''}</td>
      <td><button class="btn btn-sm" data-role="${m.role === 'admin' ? 'member' : 'admin'}" data-id="${m.id}">${m.role === 'admin' ? bi('Admin ✓ — remove', 'ॲडमिन ✓ — काढा') : bi('Make admin', 'ॲडमिन करा')}</button>
        ${m.id === myId || m.role === 'admin' ? '' : `<button class="btn btn-sm btn-danger" data-delmem="${m.id}">${bi('Delete', 'हटवा')}</button>`}</td></tr>`).join('')
        || `<tr><td colspan="5" class="muted">${bi('No members match.', 'सभासद सापडले नाहीत.')}</td></tr>`}</tbody>`;

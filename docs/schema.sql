@@ -98,19 +98,34 @@ create table payments (
 );
 create unique index payments_utr on payments (utr) where status <> 'rejected';
 
+-- verified donations of a member's whole flat (internal), and the same for the signed-in member
+create or replace function flat_paid(uid uuid) returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(x.amount), 0) from payments x join profiles p on p.id = x.user_id join profiles me on me.id = uid
+  where x.status = 'verified' and (p.id = me.id or (p.flat_no = me.flat_no and coalesce(p.wing, '') = coalesce(me.wing, '')))
+$$;
+revoke all on function flat_paid(uuid) from public, anon, authenticated;
+create or replace function my_flat_paid() returns numeric
+language sql stable security definer set search_path = public as $$ select flat_paid(auth.uid()) $$;
+revoke all on function my_flat_paid() from public, anon;
+grant execute on function my_flat_paid() to authenticated;
+
 create function check_payment() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare due numeric;
 begin
   if is_admin() then return new; end if;   -- admin records cash / corrections freely
-  new.amount := (select fee from settings);
   new.method := 'upi'; new.status := 'pending'; new.note := null; new.verified_at := null;
   if new.utr is null then raise exception 'Enter the UPI transaction ID (UTR)'; end if;
   if not exists (select 1 from profiles where id = new.user_id and full_name <> '' and phone is not null and flat_no is not null) then
     raise exception 'Complete your profile (name, phone, flat) first';
   end if;
-  if exists (select 1 from payments where user_id = new.user_id and status <> 'rejected') then
-    raise exception 'You have already submitted a payment';
+  if exists (select 1 from payments where user_id = new.user_id and status = 'pending') then
+    raise exception 'You have already submitted a payment; please wait for the committee to check it';
   end if;
+  due := (select fee from settings) - flat_paid(new.user_id);   -- after a part payment, the balance
+  if due <= 0 then raise exception 'The donation for your flat is already received. Please contact the committee if this is a mistake.'; end if;
+  new.amount := due;
   return new;
 end $$;
 create trigger payments_check before insert on payments for each row execute function check_payment();
@@ -249,7 +264,7 @@ insert into items (kind, sort, at_time, title_en, title_mr, body_en, body_mr) va
  ('schedule', 5, '6:00 PM',  'Lucky Draw for Women & Men',          'महिला व पुरुषांसाठी स्वतंत्र लकी ड्रॉ',        'Separate draws for women and men.',                  'महिला व पुरुषांसाठी स्वतंत्र सोडत.'),
  ('schedule', 6, '7:00 PM',  'Cultural Programme – Bhakticha Jagar', 'सांस्कृतिक कार्यक्रम – भक्तीचा जागर',       'Devotional songs, dance and music.',                 'भक्तिगीते, नृत्य आणि संगीत सादरीकरण.'),
  ('schedule', 7, '9:00 PM',  'Dance & Singing Prizes',              'डान्स व गायन स्पर्धा पारितोषिक वितरण',        'Prizes for the best dance and singing performances.', 'सर्वोत्कृष्ट डान्स व गायन परफॉर्मन्सला पारितोषिके.'),
- ('schedule', 8, null, 'Felicitation of Our Elders (75+)', 'आमच्या ज्येष्ठांचा गौरव', 'Please register the names of the men in your home who are above 75 years of age.', 'आपल्या घरातील ७५ वर्षांवरील पुरुष मंडळींची नावे येथे नोंदवा.'),
+ ('schedule', 8, null, 'Felicitation of Our Elders (75+)', 'आमच्या ज्येष्ठांचा गौरव', 'Please register the names of the elders (men and women) in your home who are above 75 years of age.', 'आपल्या घरातील ७५ वर्षांवरील ज्येष्ठ स्त्री-पुरुषांची नावे येथे नोंदवा.'),
  ('schedule', 9, '9:30 PM',  'Mahaprasad',                          'महाप्रसाद',                               '',                                                    ''),
  ('rule', 1, null, 'Donation ₹1,100 per flat',     'प्रत्येक फ्लॅटकडून ₹१,१००/- देणगी',   'Compulsory for every flat; covers this programme and the cultural events through the year. Pay by the QR code and enter the transaction ID in the app.', 'वर्षभरातील सांस्कृतिक व मनोरंजनात्मक कार्यक्रमांसाठी प्रत्येक फ्लॅटकडून देणगी अनिवार्य. QR कोडद्वारे पे करून ॲपमध्ये ट्रान्झॅक्शन आयडी नोंदवा.'),
  ('rule', 2, null, 'Last date for names: 10 Jan 2027', 'नावनोंदणीची अंतिम तारीख: १० जानेवारी २०२७', 'Satyanarayan Puja, solo dance, group dance, singing, student felicitation and felicitation of elders (75+).', 'सत्यनारायण पूजा, सोलो डान्स, ग्रुप डान्स, गायन, विद्यार्थी गौरव व ज्येष्ठांचा गौरव (७५+).'),

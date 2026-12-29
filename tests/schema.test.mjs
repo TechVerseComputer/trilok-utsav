@@ -115,5 +115,14 @@ await db.exec(`insert into registrations(kind, participant, details) values ('el
 ok((await one(`select title_en from items where title_mr='आमच्या ज्येष्ठांचा गौरव'`)).title_en.startsWith('Felicitation'), '006 fixes the English title');
 await expectErr(`insert into payments(user_id, amount, method) values ('${M}', 0, 'cash')`, 'amount_check');
 
+// 007 re-runnable; old spellings of a flat become one; elders' text covers men and women
+const m7 = readFileSync(new URL('../docs/migrations/007-part-payments.sql', import.meta.url), 'utf8');
+await as('');
+await db.exec(`update profiles set wing=null, flat_no='A-702' where id='${M}'; update profiles set wing='a wing', flat_no='702' where id='${U6}'; update items set body_mr='आपल्या घरातील ७५ वर्षांवरील पुरुष मंडळींची नावे येथे नोंदवा.' where title_mr='आमच्या ज्येष्ठांचा गौरव'`);
+await db.exec(m7); await db.exec(m7);
+ok((await one(`select count(*)::int n from profiles where wing='A' and flat_no='702'`)).n === 2, '007 joins different spellings of one flat');
+ok((await one(`select body_mr from items where title_mr='आमच्या ज्येष्ठांचा गौरव'`)).body_mr.includes('स्त्री-पुरुष'), '007 elders text');
+await as(M); ok(Number((await one(`select my_flat_paid() n`)).n) === 2200, 'flat total adds both members');
+
 console.log(fails ? `${fails} failed` : 'schema: all passed');
 process.exit(fails ? 1 : 0);
